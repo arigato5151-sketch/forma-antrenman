@@ -5,6 +5,9 @@ node_modules/
 /data-raw/*
 !/data-raw/.gitignore
 !/data-raw/README.md
+/assets/exercises/
+/assets/catalog/
+/src/data/exerciseImages.ts
 
 # Expo
 .expo/

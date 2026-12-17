@@ -19,6 +19,26 @@ npm run start
 
 Telefonda Expo Go ile QR kodu okut. Tarayıcıda denemek için `npm run web` çalıştır.
 
+## Projeyi ilk kez kurma
+
+Üretilen katalog ve RepDB görselleri Git deposuna alınmaz. Önce veri kaynaklarını yerel
+`data-raw/` klasörüne aşağıdaki yapıda yerleştir:
+
+- `data-raw/repdb/`: RepDB `exercises.json`, `LICENSE-DATA.md` ve egzersizlerin
+  `images/flat/*-start.webp` / `*-peak.webp` çiftleri.
+- `data-raw/wger/`: README'deki ilgili wger fixture dosyaları.
+- `data-raw/free-exercise-db/`: `exercises.json` ve `LICENSE`.
+
+Ardından katalog ve görsel dosyalarını üretip uygulamayı başlat:
+
+```sh
+node scripts/build-catalog.mjs
+npm start
+```
+
+`npm run test:data` üretilen kataloğu denetler. Bu dosyalar eksikse önce kaynakları `data-raw/`
+altına yerleştirip katalog oluşturma komutunu çalıştır.
+
 ## MVP kapsamı
 
 - Egzersiz kütüphanesi, arama/filtre/favori ve iki pozlu egzersiz detayı.
@@ -29,8 +49,9 @@ Telefonda Expo Go ile QR kodu okut. Tarayıcıda denemek için `npm run web` ça
 
 ## Çevrimdışı egzersiz kataloğu
 
-İlk aşamada 523 RepDB hareketi (başlangıç ve tepe WebP pozları birlikte olanlar) uygulama paketine
-eklenir ve ilk açılışta SQLite'a yazılır. Görseller yalnızca RepDB'den gelir. Eşleşen kayıtlarda
+İlk aşamada 523 RepDB hareketi (başlangıç ve tepe WebP pozları birlikte olanlar) katalog ve yerel
+görsel paketine üretilir ve ilk açılışta SQLite'a yazılır. Bu üretilen dosyalar Git tarafından
+izlenmez. Görseller yalnızca RepDB'den gelir. Eşleşen kayıtlarda
 wger kas/ekipman/kategori metaverisi ve free-exercise-db talimatları kullanılır; diğer talimatlar
 RepDB'den alınır. wger ve free-exercise-db görselleri hiçbir aşamada içeri aktarılmaz.
 

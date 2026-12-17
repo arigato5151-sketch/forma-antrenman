@@ -3,7 +3,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const catalog = JSON.parse(readFileSync(path.join(projectRoot, 'assets/catalog/exercises.json'), 'utf8'));
+const catalogPath = path.join(projectRoot, 'assets/catalog/exercises.json');
+
+if (!existsSync(catalogPath)) {
+  throw new Error(
+    'Egzersiz kataloğu bulunamadı (assets/catalog/exercises.json). data-raw/ kaynaklarını yerleştirip '
+    + '`node scripts/build-catalog.mjs` komutunu çalıştırın.',
+  );
+}
+
+const catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
 
 if (catalog.length !== 523) throw new Error(`Expected 523 paired exercises, received ${catalog.length}`);
 
