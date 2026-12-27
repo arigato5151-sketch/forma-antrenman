@@ -72,6 +72,8 @@ def parse_args():
     parser.add_argument("--frames-dir", default="")
     parser.add_argument("--res", type=int, default=640)
     parser.add_argument("--samples", type=int, default=24)
+    parser.add_argument("--adaptive-threshold", type=float, default=0.025)
+    parser.add_argument("--max-bounces", type=int, default=4)
     parser.add_argument("--frames", type=int, default=49)
     parser.add_argument("--backend", default="AUTO", choices=("AUTO", "CUDA", "OPTIX", "CPU"))
     parser.add_argument("--single-gpu", action="store_true")
@@ -114,8 +116,12 @@ def append_mpfb_base(base_blend: Path):
     return rig, human, hair
 
 
-def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor):
-    """Rest pozda Anatomi'nin Etkin (R=1. kırmızı, G=2. turuncu) kaslarını MPFB_Human'a aktarır."""
+def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_arm=None, entry=None):
+    """Rest pozda Anatomi'nin Etkin (R=1. kırmızı, G=2. turuncu) kaslarını MPFB_Human'a aktarır.
+
+    forma_arm verilirse MPFB_Rig kemikleri geçici olarak FORMA rest kemik yönlerine
+    hizalanır; entry verilirse kol/önkol kaslarına kemik tabanlı anatomik maske eklenir.
+    """
     src_mesh = src_body.data
     src_etkin = src_mesh.color_attributes.get("Etkin")
     if src_etkin is None:
@@ -136,9 +142,88 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor):
     pri = np.zeros(n_dst, np.float32)
     sec = np.zeros(n_dst, np.float32)
 
-    # MPFB_Human rest koordinatlarını FORMA rest uzayına (pelvis=0, boy=1.899m) hizala
+    aligned_coords = None
+    if forma_arm is not None:
+        # MPFB_Rig'i geçici olarak FORMA rest kemik yönlerine hizala
+        orig_loc = dst_rig.location.copy()
+        orig_rot = dst_rig.rotation_quaternion.copy()
+        orig_scale = dst_rig.scale.copy()
+        for pb in dst_rig.pose.bones:
+            pb.matrix_basis.identity()
+        dst_rig.rotation_mode = "QUATERNION"
+        dst_rig.rotation_quaternion = Quaternion((1.0, 0.0, 0.0, 0.0))
+        dst_rig.scale = (scale_factor, scale_factor, scale_factor)
+        dst_rig.location = Vector((0.0, 0.0, -pelvis_z * scale_factor))
+        bpy.context.view_layer.update()
+
+        def f_rest_vec(bname):
+            bone = forma_arm.data.bones[bname]
+            return bone.tail_local - bone.head_local
+
+        # Gövde omuz yüksekliğini (Z) ve ön-arka eğimini (Y) FORMA rest omuzuna hizala
+        if "upper1" in forma_arm.data.bones and "upperarm_l" in dst_rig.pose.bones and "spine_01" in dst_rig.pose.bones:
+            f_sh = forma_arm.data.bones["upper1"].head_local
+            m_sh = dst_rig.matrix_world @ dst_rig.pose.bones["upperarm_l"].head
+            spine_vec = f_sh - Vector((0.0, 0.0, 0.0))
+            spine_y_shift = f_sh.y - m_sh.y
+            spine_z_ratio = max(0.95, min(1.22, f_sh.z / max(0.2, m_sh.z)))
+            per_bone = spine_z_ratio ** (1.0 / 3.0)
+            for sp in ("spine_01", "spine_02", "spine_03"):
+                if sp in dst_rig.pose.bones:
+                    dst_rig.pose.bones[sp].scale = (1.0, per_bone, 1.0)
+            bpy.context.view_layer.update()
+            # Omuz/sırt ön-arka offset'ini (Y ~ +4.5 cm) gövde boyunca yumuşakça uygula
+            m_sh_after = dst_rig.matrix_world @ dst_rig.pose.bones["upperarm_l"].head
+            sh_delta = f_sh - m_sh_after
+        else:
+            sh_delta = Vector((0.0, 0.0, 0.0))
+
+        for f_side, suffix in ((1, "_l"), (-1, "_r")):
+            if f"upper{f_side}" in forma_arm.data.bones and f"fore{f_side}" in forma_arm.data.bones:
+                rotate_segment_world(dst_rig, f"upperarm{suffix}", f"lowerarm{suffix}", f_rest_vec(f"upper{f_side}"))
+                rotate_segment_world(dst_rig, f"lowerarm{suffix}", f"hand{suffix}", f_rest_vec(f"fore{f_side}"))
+            if f"thigh{f_side}" in forma_arm.data.bones and f"shin{f_side}" in forma_arm.data.bones:
+                rotate_segment_world(dst_rig, f"thigh{suffix}", f"calf{suffix}", f_rest_vec(f"thigh{f_side}"))
+                rotate_segment_world(dst_rig, f"calf{suffix}", f"foot{suffix}", f_rest_vec(f"shin{f_side}"))
+
+        # Yalnızca armature deformasyonunu kullanmak için Subdiv/CorrectiveSmooth etkisini geçici atla
+        mod_states = []
+        for m in dst_human.modifiers:
+            if m.type != "ARMATURE":
+                mod_states.append((m, m.show_viewport))
+                m.show_viewport = False
+        bpy.context.view_layer.update()
+
+        depsgraph = bpy.context.evaluated_depsgraph_get()
+        eval_obj = dst_human.evaluated_get(depsgraph)
+        tmp_mesh = eval_obj.to_mesh()
+        if len(tmp_mesh.vertices) == n_dst:
+            mw = eval_obj.matrix_world
+            aligned_coords = []
+            for v in tmp_mesh.vertices:
+                p = mw @ v.co
+                # Pelvis (z<=0) -> 0, omuz (z>=0.48) -> sh_delta doğrusal hizalama
+                w_torso = max(0.0, min(1.0, p.z / 0.48))
+                p.y += sh_delta.y * w_torso
+                p.z += sh_delta.z * w_torso
+                aligned_coords.append(p)
+        eval_obj.to_mesh_clear()
+
+        for m, st in mod_states:
+            m.show_viewport = st
+        for pb in dst_rig.pose.bones:
+            pb.matrix_basis.identity()
+        dst_rig.location = orig_loc
+        dst_rig.rotation_quaternion = orig_rot
+        dst_rig.scale = orig_scale
+        bpy.context.view_layer.update()
+
+    # MPFB_Human köşelerini FORMA rest uzayında (pelvis=0, boy=1.899m) ara
     for i, v in enumerate(dst_mesh.vertices):
-        q = Vector((v.co.x * scale_factor, v.co.y * scale_factor, (v.co.z - pelvis_z) * scale_factor))
+        if aligned_coords is not None:
+            q = aligned_coords[i]
+        else:
+            q = Vector((v.co.x * scale_factor, v.co.y * scale_factor, (v.co.z - pelvis_z) * scale_factor))
         hits = kd.find_n(q, 6)
         w_sum = 0.0
         p_acc = 0.0
@@ -170,6 +255,85 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor):
     # İkincil kas birincil üstüne taşmasın
     sec = np.clip(sec * (1.0 - pri * 0.85), 0.0, 1.0)
     pri = np.clip(pri, 0.0, 1.0)
+
+    # Kol/önkol anatomik tamamlayıcı boyama (MPFB kalın kol yüzeyi KDTree dışına taşabildiği için)
+    if entry is not None:
+        src_pts = np.empty((n_src, 3), np.float32)
+        src_mesh.vertices.foreach_get("co", src_pts.ravel())
+        src_pri_mask = src_cols[:, 0] > 0.5
+        has_l = bool(np.any(src_pts[src_pri_mask, 0] > 0.01))
+        has_r = bool(np.any(src_pts[src_pri_mask, 0] < -0.01))
+        if not has_l and not has_r:
+            has_l = has_r = True
+        sides = []
+        if has_l:
+            sides.append((1.0, "_l"))
+        if has_r:
+            sides.append((-1.0, "_r"))
+
+        dst_pts = np.empty((n_dst, 3), np.float32)
+        dst_mesh.vertices.foreach_get("co", dst_pts.ravel())
+
+        arm_muscles = {
+            "triceps_brachii",
+            "biceps_brachii",
+            "brachialis",
+            "forearm_extensors",
+            "forearm_flexors",
+            "brachioradialis",
+        }
+        pri_list = [m for m in (entry.get("primaryMuscles") or []) if m in arm_muscles]
+        sec_list = [m for m in (entry.get("secondaryMuscles") or []) if m in arm_muscles]
+
+        def arm_bone_mask(bone_name, side_sign, muscle):
+            b = dst_rig.data.bones.get(bone_name)
+            if b is None:
+                return None
+            H = np.array(b.head_local[:], dtype=np.float32)
+            T = np.array(b.tail_local[:], dtype=np.float32)
+            axis = T - H
+            length = float(np.linalg.norm(axis))
+            if length < 1e-4:
+                return None
+            u = axis / length
+            rel = dst_pts - H
+            t = (rel @ u) / length
+            r_vec = rel - np.outer(t * length, u)
+            r = np.linalg.norm(r_vec, axis=1)
+            if bone_name.startswith("upperarm"):
+                in_seg = (t >= 0.14) & (t <= 0.88) & (r < 0.095)
+                if muscle == "triceps_brachii":
+                    face = (r_vec[:, 1] > 0.004)
+                elif muscle == "biceps_brachii":
+                    face = (r_vec[:, 1] < -0.004)
+                else:  # brachialis
+                    in_seg = (t >= 0.42) & (t <= 0.90) & (r < 0.095)
+                    face = (r_vec[:, 0] * side_sign > 0.012)
+            else:  # lowerarm
+                in_seg = (t >= 0.08) & (t <= 0.86) & (r < 0.075)
+                if muscle == "forearm_extensors":
+                    face = (r_vec[:, 2] > -0.004) & (r_vec[:, 1] > -0.025)
+                elif muscle == "forearm_flexors":
+                    face = (r_vec[:, 2] < 0.004) & (r_vec[:, 1] < 0.025)
+                else:  # brachioradialis
+                    in_seg = (t >= 0.05) & (t <= 0.68) & (r < 0.075)
+                    face = (r_vec[:, 2] > 0.006)
+            return np.where(in_seg & face, 1.0, 0.0).astype(np.float32)
+
+        def apply_list(m_list, target_arr):
+            for muscle in m_list:
+                bprefix = "upperarm" if muscle in ("triceps_brachii", "biceps_brachii", "brachialis") else "lowerarm"
+                for side_sign, suffix in sides:
+                    mask = arm_bone_mask(f"{bprefix}{suffix}", side_sign, muscle)
+                    if mask is not None:
+                        np.maximum(target_arr, mask, out=target_arr)
+
+        if pri_list:
+            apply_list(pri_list, pri)
+        if sec_list:
+            apply_list(sec_list, sec)
+        sec = np.clip(sec * (1.0 - pri * 0.85), 0.0, 1.0)
+        pri = np.clip(pri, 0.0, 1.0)
 
     out_cols = np.zeros((n_dst, 4), np.float32)
     out_cols[:, 0] = pri
@@ -270,7 +434,7 @@ def rotate_bone_axis_world(arm, bone_name, pivot_world, axis_world, angle_rad):
     bpy.context.view_layer.update()
 
 
-def retarget_frame(forma_arm, mpfb_rig, pelvis_local_z, scale_factor, grip_targets_by_side=None):
+def retarget_frame(forma_arm, mpfb_rig, pelvis_local_z, scale_factor, grip_targets_by_side=None, exercise_id=""):
     """Aktif karede FORMA (13/15 kemik) eklemlerini MPFB_Rig (53 kemik) iskeletine aktarır."""
     bpy.context.view_layer.update()
     f_mw = forma_arm.matrix_world
@@ -369,7 +533,13 @@ def retarget_frame(forma_arm, mpfb_rig, pelvis_local_z, scale_factor, grip_targe
 
             # Parmak sırasını (index -> pinky) bar/ekipman eksenine hizala (%65 önkol + %35 bilek)
             if index_b in mpfb_rig.pose.bones and pinky_b in mpfb_rig.pose.bones:
-                des_k = (grip_axis_w if f_side > 0 else -grip_axis_w)
+                if exercise_id == "zottman-curl" and h_forma in forma_arm.pose.bones:
+                    # Zottman curl'de pronasyon/supinasyon dönüşünü doğrudan FORMA el ekseninden al
+                    hf_pose = forma_arm.pose.bones[h_forma]
+                    hf_rot_w = f_mw.to_3x3() @ hf_pose.matrix.to_3x3()
+                    des_k = hf_rot_w @ Vector((f_side, 0.0, 0.0))
+                else:
+                    des_k = (grip_axis_w if f_side > 0 else -grip_axis_w)
                 des_k = des_k - palm_dir * des_k.dot(palm_dir)
                 p_idx = mpfb_rig.matrix_world @ mpfb_rig.pose.bones[index_b].head
                 p_pnk = mpfb_rig.matrix_world @ mpfb_rig.pose.bones[pinky_b].head
@@ -516,11 +686,11 @@ def configure_cycles(scene, args):
     scene.render.engine = "CYCLES"
     scene.cycles.samples = args.samples
     scene.cycles.use_adaptive_sampling = True
-    scene.cycles.adaptive_threshold = 0.025
+    scene.cycles.adaptive_threshold = args.adaptive_threshold
     scene.cycles.use_denoising = not args.no_denoise
-    scene.cycles.max_bounces = 4
-    scene.cycles.diffuse_bounces = 2
-    scene.cycles.glossy_bounces = 2
+    scene.cycles.max_bounces = args.max_bounces
+    scene.cycles.diffuse_bounces = min(2, args.max_bounces)
+    scene.cycles.glossy_bounces = min(2, args.max_bounces)
     scene.render.resolution_x = args.res
     scene.render.resolution_y = args.res
     scene.render.resolution_percentage = 100
@@ -594,6 +764,13 @@ def render_one(exercise_id, blend_path, entry, out_dir, args):
     add_secondary(src_body, entry)
     prepare_equipment(exercise_id, scene, cam)
 
+    # Fix 2A: Kamera zemin düzleminin (Plane) altında veya hizasındaysa düzlemi gizle (23 siyah engelli sahne)
+    for obj in list(bpy.data.objects):
+        if obj.type == "MESH" and obj.name.startswith("Plane"):
+            if cam.location.z <= obj.location.z + 0.05:
+                obj.hide_render = True
+                obj.hide_viewport = True
+
     # 2) Onaylı v19 MPFB2 (53 kemik) karakterini sahneye ekle
     mpfb_rig, mpfb_human, mpfb_hair = append_mpfb_base(Path(args.base))
 
@@ -603,8 +780,8 @@ def render_one(exercise_id, blend_path, entry, out_dir, args):
     scale_factor = (max(src_zs) - min(src_zs)) / max(1e-4, max(dst_zs) - min(dst_zs))
     pelvis_local_z = mpfb_rig.data.bones["pelvis"].head_local.z
 
-    # 3) Rest pozda 3D KDTree ile birincil (kırmızı) ve ikincil (turuncu) kas transferi
-    transfer_muscles_kdtree(src_body, mpfb_human, mpfb_rig, scale_factor)
+    # 3) Rest pozda 3D KDTree ile birincil (kırmızı) ve ikincil (turuncu) kas transferi (FORMA rest hizalı + kol anatomik maske)
+    transfer_muscles_kdtree(src_body, mpfb_human, mpfb_rig, scale_factor, forma_arm, entry)
 
     # 4) Eski Anatomi mesh'ini ve eski FORMA balon el objelerini (Sedef materyalli Sphere vb.) gizle;
     # bu balon ellerin parent Empty'lerini gerçek bar/ekipman kavrama noktası olarak kaydet!
@@ -652,7 +829,7 @@ def render_one(exercise_id, blend_path, entry, out_dir, args):
         else:
             scene.frame_set(f)
 
-        retarget_frame(forma_arm, mpfb_rig, pelvis_local_z, scale_factor, grip_targets_by_side)
+        retarget_frame(forma_arm, mpfb_rig, pelvis_local_z, scale_factor, grip_targets_by_side, exercise_id)
 
         out_png = out_dir / f"{exercise_id}-mpfb53-{f}.png" if args.preview_only else frames_dir / f"{f}.png"
         scene.render.filepath = str(out_png.resolve())

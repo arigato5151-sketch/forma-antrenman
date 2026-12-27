@@ -874,9 +874,10 @@
     "name": "BOSU topunda çömelme",
     "description": "Diz ve kalçayı birlikte büküp açarak ön bacak ve kalça kaslarını çalıştırır.",
     "instructions": [
-      "BOSU üzerinde iki ayağını eşit aralıkla yerleştir ve dengeni bul.",
-      "Kalçanı aşağı indirirken dizlerini ayak uçlarınla aynı yönde bük.",
-      "Ayak tabanlarından güç alarak doğrul."
+      "BOSU topunu düz zemine kubbesi yukarı bakacak şekilde koy ve ayakların kalça genişliğinde üzerine çık.",
+      "Dengeni bulup kollarını öne uzat ve göğsünü dik tut.",
+      "Kalçanı geriye iterek dizlerini ayak uçlarınla aynı yönde bük; uylukların yere yaklaşana kadar çömel.",
+      "Tüm ayak tabanından güç alarak doğrul; set bitince tek tek in."
     ],
     "tips": [
       "Topuklarını destekten kaldırma."
@@ -1319,9 +1320,10 @@
     "name": "BOSU topunda kalça köprüsü",
     "description": "Kalçayı kaldırarak büyük kalça kasını ve arka bacakları çalıştırır.",
     "instructions": [
-      "Sırtüstü uzan, dizlerini bük ve ayaklarını kubbeye koy.",
-      "Topuklarından güç alarak gövden ve uylukların aynı hizaya gelene kadar kalçanı kaldır.",
-      "Kalçanı sık ve yavaşça indir."
+      "Sırtüstü yat, dizlerini bük ve iki ayağını da BOSU topunun kubbeli üst kısmına tam taban yerleştir.",
+      "Kollarını avuçların aşağı bakacak şekilde gövdenin yanlarında yere bırak.",
+      "Karnını sık, ayak tabanlarınla kubbeye bastırarak kalçanı omuz–diz düz çizgisine kadar kaldır.",
+      "Üstte kalçanı sıkıp kısa süre bekle, ardından belini çukurlaştırmadan kalçanı yavaşça indir."
     ],
     "tips": [
       "Belini aşırı çukurlaştırma."
@@ -1549,9 +1551,9 @@
     "name": "Öne eğimli şınav",
     "description": "Vücudu kollarla iterek göğüs, arka kol ve omuz kaslarını çalıştırır.",
     "instructions": [
-      "Ellerini beline doğru yaklaştır ve omuzlarını bileklerinin önüne taşı.",
-      "Gövdeni sıkı tutarak göğsünü kontrollü biçimde yere yaklaştır.",
-      "Ellerinden güç alıp yukarı it."
+      "Ellerini bel hizasına yakın yerleştir; parmakların yana veya geriye bakacak şekilde şınav pozisyonu al.",
+      "Omuzlarını bileklerinin önüne taşıyıp karnını ve kalçanı sıkı tut.",
+      "Öne eğimi koruyarak göğsünü yere yaklaştır ve kontrollü biçimde yukarı it."
     ],
     "tips": [
       "Belinin aşağı sarkmasına izin verme."
@@ -1877,10 +1879,10 @@
     "name": "Kulplu ağırlıkla tek kol kürek çekişi",
     "description": "Tek taraflı çekiş sırtın iki yanını ayrı ayrı çalıştırır.",
     "instructions": [
-      "Öne eğil ve tek elle kulplu ağırlığı tut.",
-      "Dirseğini kalçana doğru çek.",
-      "Kolunu kontrollü uzat.",
-      "Diğer kolla tekrarla."
+      "Bir elini ve dizini düz sehpaya destek olarak koy (veya iki ayağın yerdeyken öne eğilip tek elini sehpaya daya).",
+      "Sırtını düz tut ve serbest elinle kulplu ağırlığı kavra.",
+      "Dirseğini kalçana doğru geriye çekip sırtını sık.",
+      "Ağırlığı kontrollü biçimde indir; tekrarlar bitince diğer kolla tekrarla."
     ],
     "tips": [
       "Gövdeni yana döndürme."
@@ -1927,9 +1929,10 @@
     "name": "Tek kolla dambılı geriye uzatma",
     "description": "Öne eğilerek tek eldeki dambılı geriye doğru uzatırsın.",
     "instructions": [
-      "Dambılı bir eline al ve kalçadan öne eğil.",
-      "Üst kolunu gövdenin yanında tutarak dirseğini bük.",
-      "Dirseğini açarak ağırlığı geriye götür, yavaşça dön ve taraf değiştir."
+      "Bir eline dambıl al, kalçadan öne eğil ve sırtını düz tut.",
+      "Çalışan üst kolunu gövdenin yanında sabit tutarak dirseğini 90 derece bük.",
+      "Dirseğini geriye doğru tam düzleştirip arka kolunu sık, ardından yavaşça bük.",
+      "Bir koldaki tekrarları tamamladıktan sonra diğer kolla tekrarla."
     ],
     "tips": [
       "Omzunu döndürerek hız alma."
@@ -2323,9 +2326,10 @@
     "name": "Zottman kol bükme",
     "description": "Değişen tutuşla biseps ve ön kolu çalıştırır.",
     "instructions": [
-      "Dambılları avuçların öne bakarken omuzlarına kaldır.",
-      "Üstte avuçlarını aşağı çevir.",
-      "Yavaşça indirip başlangıç tutuşuna dön."
+      "Dambılları yanlarında, avuç içlerin gövdene bakacak şekilde (nötr) veya hafif karşıya dönük tut.",
+      "Üst kollarını sabit tutarak dirseklerini bük ve kaldırırken avuçlarını omuzlarına çevir.",
+      "Tepe noktada bileklerini döndürerek avuç içlerini aşağı çevir (ters tutuş).",
+      "Avuçların aşağı bakarken ağırlıkları yavaş ve kontrollü biçimde indir; altta tekrar başlangıç tutuşuna dön."
     ],
     "tips": [
       "Dirseklerini yanlarında tut."
@@ -2480,9 +2484,10 @@
     "name": "Çift ayak halter silkme",
     "description": "Bacaklardan güç alarak ağırlığı baş üzerinde yakalamayı geliştirir.",
     "instructions": [
-      "Halteri ön omuzlarında tut ve yakalarken dizlerini yeniden bük.",
-      "Dizlerini hafif büküp hızla doğrularak yükü yukarı gönder.",
-      "Yükün altına girerek kolların uzatılmış halde yakala ve dik dur."
+      "Halteri omuzlarının önünde (front rack) tut ve gövdeni dik, karnını sıkı konumlandır.",
+      "Dizlerini kısa ve kontrollü biçimde büküp (dip) bacak itişiyle halteri patlayıcı biçimde yukarı fırlat.",
+      "Bar yükselirken dizlerini ikinci kez bükerek barın altına gir ve kolların düzleşmiş hâlde karşıla.",
+      "Ayaklarını ve dizlerini tamamen düzleştirerek dik duruşa geç, ardından barı kontrollü biçimde omuzlarına indir."
     ],
     "tips": [
       "Yükü ayaklarının üzerinde dengede tut."
@@ -2861,10 +2866,10 @@
     "name": "Dambılla bilek bükme",
     "description": "El bileğinin hareketiyle ön kol kaslarını çalıştırır.",
     "instructions": [
-      "Düz sehpaya otur ve her eline bir dambıl al.",
-      "Ön kollarını uyluklarına daya. Bileklerin dizlerinin önünde, avuçların yukarı baksın.",
-      "Yalnızca bileklerini hareket ettirerek yükü kaldır.",
-      "Yavaşça indir."
+      "Düz sehpaya otur ve çalışan ön kolunu uyluğuna yasla; bileğin dizinin önünde, avucun yukarı baksın.",
+      "Dambılı parmak uçlarına doğru kontrollü biçimde sal.",
+      "Yalnızca bileğini bükerek dambılı yukarı kaldır ve kısa süre bekle.",
+      "Tekrarları tamamladıktan sonra diğer bilekle tekrarla."
     ],
     "tips": [
       "Ön kollarını destekten ayırma."
@@ -3044,10 +3049,10 @@
     "name": "Okçu barfiks",
     "description": "Asılı konumdan vücudu yukarı çekmek sırt ve kol kaslarını çalıştırır.",
     "instructions": [
-      "Geniş tutuşla asıl ve çekişte bir kolunu uzun tutarak diğer yana yüksel.",
-      "Kürek kemiklerini aşağı çek ve dirseklerini bükerek çeneni bar hizasına kaldır.",
-      "Kontrollü biçimde aşağı in.",
-      "Taraf değiştir."
+      "Barfiks demirini omuz genişliğinden daha geniş, avuçların karşıya bakacak şekilde kavra.",
+      "Bir kolunu mümkün olduğunca düz destek olarak bırakırken gövdeni diğer eline doğru çek.",
+      "Üstte kısa süre bekle ve kontrollü biçimde başlangıç asılı konumuna in.",
+      "Her tekrarda veya set ortasında diğer kola geçerek iki tarafı eşit çalıştır."
     ],
     "tips": [
       "Bacaklarını savurma."
@@ -3189,9 +3194,9 @@
     "name": "Direnç bandıyla omuz presi",
     "description": "Baş üstüne itiş omuzları ve arka kolları çalıştırır.",
     "instructions": [
-      "Bandın üzerine bas ve uçlarını omuzlarına getir.",
-      "Karnını sık ve kollarını yukarı uzat.",
-      "Yavaşça omuz hizasına dön."
+      "Uzun direnç bandının ortasına iki ayağınla bas ve bandı avuçların öne bakacak şekilde omuz hizasında tut.",
+      "Karnını ve kalçanı sık; belini çukurlaştırmadan bandı doğrudan başının üzerine it.",
+      "Dirseklerini kilitlemeden üstte kısa süre dur, ardından kontrollü biçimde omuz hizasına indir."
     ],
     "tips": [
       "Belini geriye bükme."
@@ -3201,9 +3206,10 @@
     "name": "Direnç bandıyla Pallof itişi",
     "description": "Yandan gelen çekişe direnerek gövdeyi sabitlemeyi öğretir.",
     "instructions": [
-      "Sabitlenmiş banda yan dön ve tutacağı göğsünde iki elle tut.",
-      "Ellerini göğsünden ileri uzat ve kısa süre bekle.",
-      "Ellerini geri çek ve taraf değiştir."
+      "Direnç bandını göğüs hizasında sabitle ve bağlantıya yan dönerek bandın gergin olduğu mesafeye uzaklaş.",
+      "Bandı iki elinle göğsünün önünde tut, dizlerini hafif bük ve karnını sık.",
+      "Gövdenin dönmesine izin vermeden kollarını önüne doğru düzleştir ve kısa süre bekle.",
+      "Ellerini kontrollü biçimde göğsüne geri çek; tekrarları bitirip diğer yöne dönerek taraf değiştir."
     ],
     "tips": [
       "Kalçan ve omuzların öne baksın."
@@ -3298,10 +3304,10 @@
     "name": "Kabloda öne kaldırış",
     "description": "Kolların öne kaldırılması özellikle omuzun ön bölümünü çalıştırır.",
     "instructions": [
-      "Alt makaraya sırtını dön ve tutacağı uyluğunun önünde tut.",
-      "Dirseklerini hafif bükülü tutarak kollarını öne kaldır.",
-      "Omuz hizasında dur.",
-      "Kontrollü biçimde indir."
+      "Alt makaraya sırtını dön, tek elinle tutacağı uyluğunun önünde kavra ve gövdeni dik tut.",
+      "Dirseğini hafif bükülü tutarak çalışan kolunu öne, omuz hizasına kadar kaldır.",
+      "Üstte kısa süre bekle, ardından kontrollü biçimde indir.",
+      "Aynı koldaki tekrarlar bitince diğer kolla tekrarla."
     ],
     "tips": [
       "Belini geriye yatırarak hız alma."
@@ -3374,9 +3380,10 @@
     "name": "Makarada geriye kol uzatma",
     "description": "Dirseği açarak arka kol kasını çalıştırır.",
     "instructions": [
-      "Öne eğil, alt makaranın sapını kavra ve dirseğini gövdenin yanına çek.",
-      "Üst kolunu sabit tutarak dirseğini düzleştir.",
-      "Dirseğini yavaşça yeniden bük."
+      "Alt makaraya tekli tutacak tak, kalçadan öne eğil ve çalışan üst kolunu gövdenin yanında sabitle.",
+      "Dirseğini 90 dereceden geriye doğru düzleştirerek arka kolunu sık.",
+      "Kısa süre bekleyip dirseğini kontrollü biçimde bük.",
+      "Bir taraftaki tekrarları tamamladıktan sonra diğer kolla tekrarla."
     ],
     "tips": [
       "Omzunu ileri geri oynatma."
@@ -3595,9 +3602,9 @@
     "name": "TRX askılarında arka kol itişi",
     "description": "Dirseği açarak arka kol kasını çalıştırır.",
     "instructions": [
-      "Sırtını askılara dön, kollarını öne uzat ve dirseklerini bükerek alnını ellerine yaklaştır.",
-      "Üst kolunu sabit tutarak dirseğini düzleştir.",
-      "Dirseğini yavaşça yeniden bük."
+      "Askı sistemine sırtını dön, tutacakları iki elinle kavra ve kollarını omuz hizasında öne uzat.",
+      "Gövdeni baştan topuğa düz tutarak öne eğil; üst kollarını sabit tutup dirseklerini bükerek alnını ellerine yaklaştır.",
+      "Dirseklerini kontrollü biçimde düzleştirerek başlangıç konumuna dön."
     ],
     "tips": [
       "Omzunu ileri geri oynatma."
@@ -3656,9 +3663,9 @@
     "name": "Makinede ters açış",
     "description": "Kolları yana açarak arka omuz kaslarını çalıştırır.",
     "instructions": [
-      "Göğsünü mindere yaslayıp tutacakları kavra.",
-      "Dirseklerin hafif bükülü kalsın.",
-      "Kollarını iki yana aç ve kontrollü biçimde geri getir."
+      "Ters açış makinesine göğsün mindere gelecek şekilde otur ve tutacakları omuz hizasında kavra.",
+      "Dirseklerini hafif bükülü tutup omuzlarını kulaklarından uzak tutarak kollarını yanlara ve geriye aç.",
+      "Kürek kemiklerini birbirine yaklaştırıp kısa süre bekle, ardından ağırlıkları kontrollü biçimde başlangıca getir."
     ],
     "tips": [
       "Kollarını gövdenin gerisine zorlama."
@@ -4047,9 +4054,9 @@
     "name": "Halkalarda yatay çekiş",
     "description": "Vücudu sabit tutacaklara çekerek sırt ve kol kaslarını çalıştırır.",
     "instructions": [
-      "Halkaları kavrayıp ayaklarını öne taşı.",
-      "Topuklarını sabitle ve göğsünü ellerine doğru çek.",
-      "Dirseklerini açarak geriye dön."
+      "Halkaları kavra, ayaklarını öne al ve topuklarını yerde sabitleyerek gövdeni düz tut.",
+      "Kürek kemiklerini birbirine yaklaştırıp dirseklerini gövdene yakın çekerek göğsünü halkalara yaklaştır.",
+      "Üstte kısa süre bekle, ardından kollarını kontrollü biçimde düzleştirerek başlangıç konumuna dön."
     ],
     "tips": [
       "Kalçanı düşürme."
@@ -4059,9 +4066,9 @@
     "name": "Halkalarda ters yatay çekiş",
     "description": "Vücudu sabit tutacaklara çekerek sırt ve kol kaslarını çalıştırır.",
     "instructions": [
-      "Alçak halkaların altına uzan ve gövdeni düz tut.",
-      "Topuklarını sabitle ve göğsünü ellerine doğru çek.",
-      "Dirseklerini açarak geriye dön."
+      "Halkaları omuz genişliğinde kavra; ayaklarını öne yürütüp topuklarını yerde sabitle ve gövdeni düz bir çizgide tut.",
+      "Dirseklerini gövdene yakın geriye çekerek göğsünü halkalara doğru kaldır.",
+      "Üstte kürek kemiklerini sıkıp kısa süre bekle, ardından kollarını kontrollü biçimde düzleştirerek başlangıca dön."
     ],
     "tips": [
       "Kalçanı düşürme."
@@ -4366,9 +4373,10 @@
     "name": "Bantla yana yürüyüş",
     "description": "Yan kalça kaslarının dayanıklılığını geliştirir.",
     "instructions": [
-      "Bacaklarına bant takıp hafif çömel.",
-      "Yana adım at ve diğer ayağını yaklaştır.",
-      "Ters yönde tekrarla."
+      "Mini bandı dizlerinin hemen üstüne veya ayak bileklerine geçir; ayakların öne baksın.",
+      "Dizlerini hafif büküp kalçanı geriye alarak yarım çömelme konumuna geç.",
+      "Bandı gevşetmeden yana doğru kontrollü bir adım at, diğer ayağını omuz genişliğini koruyacak kadar yaklaştır.",
+      "Planlanan adımları bir yöne tamamladıktan sonra aynı sayıda ters yöne ilerle."
     ],
     "tips": [
       "Bandın gerginliğini koru."
@@ -4390,9 +4398,10 @@
     "name": "Bantla son açıda diz açma",
     "description": "Diz açışının son bölümünde ön bacak kaslarını çalıştırır.",
     "instructions": [
-      "Halka bandı diz hizasındaki sabit noktaya bağla. Diğer ucunu çalışan dizinin arkasına geçir.",
-      "Bağlantıya dönük dur, ayağını yerde tutarak dizini hafifçe bük.",
-      "Banda karşı dizini kontrollü aç, sonra yeniden hafifçe bük."
+      "Direnç bandını diz hizasında sabit bir noktaya bağla ve çalışan bacağının diz arkasına geçir.",
+      "Bandı gerdirmek için geriye adım at; çalışan dizini hafifçe bükülü konumda tut.",
+      "Diğer ayağınla dengeni koruyarak çalışan dizini banda karşı tam ve kontrollü biçimde düzleştir.",
+      "Tekrarları tamamladıktan sonra diğer bacakla tekrarla."
     ],
     "tips": [
       "Ayağının tamamını yerde tut."
@@ -4601,9 +4610,9 @@
     "name": "Basamakta dambılla Jefferson kıvrılması",
     "description": "Bu varyasyonda sabit alçak bir basamak üzerinde iki elle tek dambıl tutarsın. Model gövde hareketini toplu gösterir.",
     "instructions": [
-      "Basamağın üzerinde dik dur ve hafif bir dambılı iki elinle önünde tut.",
-      "Başından başlayarak gövdeni yavaşça öne kıvır ve dambılı bacaklarına yakın indir.",
-      "Hareketi tersine çevirerek yavaşça doğrul."
+      "Dambılı veya hafif ağırlığı iki elinle tutarak düz bir zeminde veya sağlam bir basamakta ayaklarını kalça genişliğinde yerleştir.",
+      "Dizlerini hafif yumuşak tutarak çeneni göğsüne yaklaştır ve omurganı yukarıdan aşağı omur omur yuvarla.",
+      "Kontrolünü koruyabildiğin derinlikte kısa süre bekle, ardından aşağıdan yukarı omur omur doğrul."
     ],
     "tips": [
       "Ağırlığı aşağı çekmek için sallanma."
@@ -4811,9 +4820,10 @@
     "name": "Tek kettlebell ile adım ve itiş",
     "description": "Öne adım ve tek kol baş üstü itişini birleştirir.",
     "instructions": [
-      "Tek kettlebelli omuz hizasında tut. Diğer kolunu dengede kullan.",
-      "Öne adım atarak dizlerini bük. Ağırlık omuz hizasında kalsın.",
-      "Doğrulurken ağırlığı tek kolla yukarı it. Omzuna indirip diğer tarafla tekrarla."
+      "Tek kulplu ağırlığı bir omzunun önünde rack pozisyonunda tut.",
+      "Karşı bacağınla öne adım atarak dizlerini bük; ağırlık bu sırada omuz hizasında sabit kalsın.",
+      "Ön ayağından güç alarak doğrulurken ağırlığı doğrudan başının üzerine it.",
+      "Ağırlığı kontrollü biçimde omzuna indir; tekrarları bitirip taraf değiştir."
     ],
     "tips": [
       "Ön dizini içeri düşürme."
@@ -4823,10 +4833,10 @@
     "name": "Tek yanda ağırlıkla geri adım ve itiş",
     "description": "Adım duruşunda çömelmek ön bacağın kuvvetini ve dengeyi geliştirir.",
     "instructions": [
-      "Kulplu ağırlığı bir omzunda tutup geriye adım at.",
-      "İki dizini bükerek arka dizini yere yaklaştır.",
-      "Ön ayağından güç alıp yüksel.",
-      "Doğrulurken ağırlığı baş üzerine it ve geri indir."
+      "Tek kulplu ağırlığı bir omzunda rack pozisyonunda tut; diğer kolunu dengede kullan.",
+      "Ağırlığı tuttuğun taraftaki veya karşı bacakla geriye adım atıp iki dizini bük.",
+      "Doğrulurken ağırlığı doğrudan başının üzerine it ve kontrollü biçimde omzuna indir.",
+      "Bir taraftaki tekrarları tamamladıktan sonra ağırlığı diğer ele alıp taraf değiştir."
     ],
     "tips": [
       "Ön dizini içeri düşürme."
@@ -4836,24 +4846,23 @@
     "name": "Kulplu ağırlıkla dönüşlü adım",
     "description": "Adım duruşunda çömelmek ön bacağın kuvvetini ve dengeyi geliştirir.",
     "instructions": [
-      "Ağırlığı göğsünde tutarak öne adım at.",
-      "İnişte gövdeni ön bacak tarafına çevir ve kalkarken ortaya dön.",
-      "İki dizini bükerek arka dizini yere yaklaştır.",
-      "Ön ayağından güç alıp yüksel.",
-      "Diğer bacakla tekrarla."
+      "Kulplu ağırlığı iki elinle göğsünün önünde tut ve dik dur.",
+      "Bir ayağınla geriye adım atıp dizlerini bükerek lunge pozisyonuna in.",
+      "İnerken gövdeni kontrollü biçimde ön bacağına doğru döndür ve ağırlığı kontrollü olarak öne/yana uzat.",
+      "Ağırlığı göğsüne çekip ön ayağından güç alarak başlangıca dön; diğer bacakla tekrarla."
     ],
     "tips": [
       "Ön dizini içeri düşürme."
     ]
   },
   "walking-lunge": {
-    "name": "Yürüyerek çömelme",
+    "name": "Yürüyerek adım (lunge)",
     "description": "Adım duruşunda çömelmek ön bacağın kuvvetini ve dengeyi geliştirir.",
     "instructions": [
-      "Öne uzun bir adım at.",
-      "İki dizini bükerek arka dizini yere yaklaştır.",
-      "Ön ayağından güç alıp yüksel.",
-      "Arka ayağını öne geçirerek yürümeye devam et."
+      "Gövden dik ve ayakların kalça genişliğinde ayakta dur.",
+      "Bir ayağınla öne geniş adım atıp iki dizini de yaklaşık 90 dereceye kadar bük.",
+      "Ön topuğundan güç alarak doğrulurken arka ayağını doğrudan öne doğru bir sonraki adıma geçir.",
+      "Her adımda bacak değiştirerek kontrollü biçimde ilerle."
     ],
     "tips": [
       "Ön dizini içeri düşürme."
@@ -4863,9 +4872,10 @@
     "name": "TRX tutacaklarıyla geriye adım",
     "description": "Adım duruşunda çömelmek ön bacağın kuvvetini ve dengeyi geliştirir.",
     "instructions": [
-      "Askı sistemine dönüp iki tutacağı ellerinle kavra.",
-      "Bir ayağınla geriye adım atıp iki dizini bük. Askılardan denge desteği al.",
-      "Ön ayağınla yere basarak doğrul ve taraf değiştir."
+      "Askı sistemine yüzünü dön ve iki tutacağı bel hizasında ellerinle kavra.",
+      "Göğsünü dik tut, askılarda hafif gerginlik koru ve bir ayağınla geriye adım atarak dizlerini bük.",
+      "Ön dizini ayak bileği hizasında tutup askılardan yalnızca denge desteği al.",
+      "Ön topuğundan güç alarak doğrul ve diğer bacakla tekrarla."
     ],
     "tips": [
       "Ön dizini içeri düşürme."
@@ -4923,9 +4933,10 @@
     "name": "BOSU topuna çıkış",
     "description": "Yükseğe adım atarak kalça ve bacak kuvvetini geliştirir.",
     "instructions": [
-      "Bir ayağını kubbenin ortasına yerleştir.",
-      "Üstteki ayağınla bastırarak yüksel.",
-      "Yavaşça geri in ve taraf değiştir."
+      "Kubbesi yukarı bakan BOSU topunun karşısında dik dur.",
+      "Bir ayağını kubbenin tam ortasına yerleştir ve tüm tabandan güç alarak üzerine çık.",
+      "Diğer ayağını yanına getirip üstte kısa süre dengede dur.",
+      "Önce serbest ayağınla, sonra çalışan ayağınla kontrollü biçimde geri in; bir bacağı bitirip taraf değiştir."
     ],
     "tips": [
       "Alttaki ayaktan hız alma."
@@ -5007,9 +5018,10 @@
     "name": "Alçak adımdan yarım açılmaya geçiş",
     "description": "Kalça önüyle arka bacağı sırayla esnetir.",
     "instructions": [
-      "Bir dizin yerdeyken öndeki dizini bük.",
-      "Kalçanı geriye kaydırıp ön dizini aç.",
-      "Tekrar öne gel ve taraf değiştir."
+      "Bir ayağın önde, arka dizin yerde olacak şekilde alçak adım (low lunge) pozisyonuna geç.",
+      "Denge için ellerini ön ayağının iki yanında yere koy ve göğsünü açık tut.",
+      "Kalçanı geriye iterek ön bacağını düzleştirip ayak parmaklarını yukarı kaldır (yarım açılma).",
+      "Kısa süre esnedikten sonra öne dön; tekrarları bitirip taraf değiştir."
     ],
     "tips": [
       "Ön topuğunu yerde tut."
@@ -5092,12 +5104,14 @@
     "name": "Oturarak 90 derece kalça dönüşü",
     "description": "Kalçanın iç ve dış dönüşlerini geliştirir.",
     "instructions": [
-      "Dizlerin bükülü ve ayakların açık otur.",
-      "İki dizini aynı yana indirerek dik açı oluştur.",
-      "Dizlerini kaldırıp diğer yana geçir."
+      "Yerde otur; ön dizin ve arka dizin 90 derece bükülü olsun. Denge için ellerini gövdenin arkasına koy.",
+      "Gövdeni dik tutarak iki dizini hafifçe kaldır ve kontrollü biçimde diğer yana çevir.",
+      "Yeni tarafta yine iki dizin 90 derece açıyla yerleşmesini sağla.",
+      "Kalçalarını zorlamadan başlangıç tarafına dönerek tekrarları sürdür."
     ],
     "tips": [
-      "Oturma kemiklerini yere yakın tut."
+      "Gövdeni geriye fazla yaslama; aksi hâlde yük kalçadan uzaklaşır.",
+      "Diz veya kalçada sıkışma/ağrı hissedersen açıyı küçült ve hareketi durdur."
     ]
   },
   "ab-wheel-rollout": {
@@ -5116,10 +5130,10 @@
     "name": "Okçu şınav",
     "description": "Vücudu kollarla iterek göğüs, arka kol ve omuz kaslarını çalıştırır.",
     "instructions": [
-      "Ellerini geniş aç ve bir kolunu uzun tutarak diğerine doğru yüklen.",
-      "Göğsünü bükülen kolunun tarafına doğru indirirken diğer kolunu uzat.",
-      "Ellerinden güç alıp yukarı it.",
-      "Taraf değiştir."
+      "Ellerini omuz genişliğinden açık yerleştirip düz bir şınav pozisyonu al.",
+      "Bir kolunu düz tutarken göğsünü diğer eline doğru indir; kalçanı yere paralel koru.",
+      "Çalışan kolundan güç alarak başlangıca it.",
+      "Her tekrarda veya tekrar grubunda taraf değiştirerek iki tarafı eşit çalıştır."
     ],
     "tips": [
       "Belinin aşağı sarkmasına izin verme."
@@ -5158,9 +5172,10 @@
     "name": "BOSU topunda şınav",
     "description": "Vücudu kollarla iterek göğüs, arka kol ve omuz kaslarını çalıştırır.",
     "instructions": [
-      "BOSU topunun kenarlarını tutarak şınav pozisyonu al.",
-      "Gövdeni sıkı tutup dirseklerini bükerek göğsünü desteğe yaklaştır.",
-      "Ellerinden güç alıp yukarı it."
+      "BOSU topunu düz platformu yukarı bakacak şekilde yere koy ve ellerini omuz genişliğinde platforma yerleştir.",
+      "Ayaklarını geriye alarak başından topuklarına kadar düz bir plank çizgisi oluştur.",
+      "Karnını sıkıp dirseklerini yaklaşık 45 derece açıyla bükerek göğsünü platforma yaklaştır.",
+      "BOSU topunu dengede tutarak kollarını düzleştir ve başlangıç konumuna dön."
     ],
     "tips": [
       "Belinin aşağı sarkmasına izin verme."
@@ -5182,9 +5197,10 @@
     "name": "Direnç bantlı midye açışı",
     "description": "Kalçayı dışa döndürerek yan kalça kaslarını çalıştırır.",
     "instructions": [
-      "Dizlerinin üzerine bant takarak yan yat ve dizlerini bük.",
-      "Ayakların birleşikken üst dizini aç.",
-      "Yavaşça kapat ve taraf değiştir."
+      "Mini bandı dizlerinin hemen üstüne geçir; yan yatıp kalçalarını ve dizlerini yaklaşık 45 derece bük, ayaklarını üst üste koy.",
+      "Leğen kemiğini geriye devirmeden ve ayaklarını ayırmadan üstteki dizini yukarı doğru aç.",
+      "Üstte kalça yanını sıkıp kısa süre bekle, ardından kontrollü biçimde kapat.",
+      "Bir taraftaki tekrarları tamamladıktan sonra diğer yana dönüp taraf değiştir."
     ],
     "tips": [
       "Leğen kemiğini geriye yuvarlama."
@@ -5218,9 +5234,10 @@
     "name": "Halterle öne yuvarlanma",
     "description": "Gövdenin uzaması sırasında karın kasları belin sabit kalmasını sağlar.",
     "instructions": [
-      "Diz çök ve eşit çaplı, yuvarlanabilen plakalar takılmış halteri omuzlarının altında kavra.",
-      "Karnını sıkı tutarak barı dizlerinin önüne doğru yuvarla.",
-      "Belinin konumunu koruyabildiğin noktadan barı geri çek."
+      "Eşit çaplı yuvarlanabilir plakalar takılmış halteri yere koy ve arkasında diz çök.",
+      "Halteri omuz genişliğinde, kolların düz olacak şekilde kavra ve karnını sıkıca kilitle.",
+      "Belinin çukurlaşmasına izin vermeden barı kontrollü biçimde öne doğru yuvarla.",
+      "Kontrolünü koruyabildiğin en ileri noktadan karın ve kanat kaslarını sıkarak barı geri çek."
     ],
     "tips": [
       "Yalnızca belini sabit tutabildiğin kadar uzan."
@@ -5426,10 +5443,10 @@
     "name": "Yerden çift kulplu ağırlıkla makas koparma",
     "description": "Patlayıcı kalça uzatmasıyla ağırlığı tek harekette baş üzerine taşır.",
     "instructions": [
-      "İki kulplu ağırlığı yerden kavra ve yakalarken ayaklarını öne ve geriye ayır.",
-      "Kalçanı hızla açarak ağırlığı gövdene yakın yükselt.",
-      "Kollarını yukarı uzatarak yükün altında dengeni bul ve doğrul.",
-      "Ayaklarını hizala."
+      "İki kulplu ağırlığı ayaklarının önünde yere koy; sırtın düz, kalçan geride olacak şekilde kavra.",
+      "Kalçandan patlayıcı güç alarak ağırlıkları gövdene yakın şekilde baş üzerine doğru çek.",
+      "Ağırlıklar yükselirken bir ayağını öne, diğerini geriye açarak makas pozisyonunda kollar düz biçimde karşıla.",
+      "Ayaklarını ortaya toplayıp dik dur, ardından ağırlıkları kontrollü biçimde yere indir."
     ],
     "tips": [
       "Yükü öne savurma."
@@ -5439,9 +5456,10 @@
     "name": "Çift kulplu ağırlıkla silkme",
     "description": "Bacaklardan güç alarak ağırlığı baş üzerinde yakalamayı geliştirir.",
     "instructions": [
-      "İki kulplu ağırlığı omuzlarına al ve yakalarken dizlerini yeniden bük.",
-      "Dizlerini hafif büküp hızla doğrularak yükü yukarı gönder.",
-      "Yükün altına girerek kolların uzatılmış halde yakala ve dik dur."
+      "Çift kulplu ağırlığı göğüs ve omuz önünde (rack pozisyonu) tut; dirseklerin gövdene yakın, ön kolların dik olsun.",
+      "Gövdeni dik tutarak dizlerini kısa ve kontrollü biçimde bük (dip).",
+      "Bacaklarından patlayıcı güç alarak ağırlıkları yukarı it ve yükselirken ayaklarını öne-arkaya açıp (veya dizlerini yeniden büküp) kollar düzleşmiş hâlde karşıla.",
+      "Dengeni bulup ayaklarını birleştirerek dik konuma gel, ardından ağırlıkları omuz hizasına indir."
     ],
     "tips": [
       "Yükü ayaklarının üzerinde dengede tut."
@@ -5451,10 +5469,10 @@
     "name": "Çift kulplu ağırlıkla makas silkme",
     "description": "Bacaklardan güç alarak ağırlığı baş üzerinde yakalamayı geliştirir.",
     "instructions": [
-      "İki ağırlığı omuzlarına al ve yakalarken bir ayağını ileri, diğerini geri at.",
-      "Dizlerini hafif büküp hızla doğrularak yükü yukarı gönder.",
-      "Yükün altına girerek kolların uzatılmış halde yakala ve dik dur.",
-      "Ayaklarını hizala."
+      "İki kulplu ağırlığı omuz hizasında (rack) tut, dirseklerin gövdene yakın ve gövden dik olsun.",
+      "Dizlerini kısa ve kontrollü biçimde büküp (dip) bacak itişiyle ağırlıkları yukarı gönder.",
+      "Ağırlıklar yükselirken bir ayağını öne, diğerini geriye açıp makas pozisyonunda kollar düz şekilde karşıla.",
+      "Önce ön, sonra arka ayağını merkeze getirip dik duruşu tamamla; ağırlıkları omuzlarına indir."
     ],
     "tips": [
       "Yükü ayaklarının üzerinde dengede tut."
@@ -5755,10 +5773,10 @@
     "name": "Kulplu ağırlıkla savurarak omuzlama",
     "description": "Kalça itişiyle ağırlığı omuza alarak tüm vücudu çalıştırır.",
     "instructions": [
-      "Tek kulplu ağırlığı bacaklarının arasında geriye salla.",
-      "Kalçanı hızla aç ve ağırlığı gövdene yakın yükselt.",
-      "Elini kulpun içine geçirerek yükü ön kolunda yumuşakça karşıla.",
-      "Diğer elinle tekrarla."
+      "Kulplu ağırlığı tek elinle bacaklarının arasından geriye doğru hafifçe savur.",
+      "Kalçanı ileri iterek ağırlığı gövdene yakın şekilde yukarı yönlendir.",
+      "Dirseğini geride ve yakın tutarak ağırlığı omuz hizasında rack pozisyonunda yumuşakça karşıla.",
+      "Ağırlığı kontrollü biçimde tekrar bacaklarının arasına indir; bir kolu bitirip taraf değiştir."
     ],
     "tips": [
       "Ağırlığın bileğine çarpmasını önle."
@@ -5768,9 +5786,10 @@
     "name": "Kulplu ağırlıkla ayak ucu kaldırma",
     "description": "Kaval kemiğinin önündeki kası çalıştırır.",
     "instructions": [
-      "Otur ve ayağını hafif ağırlığın kulpuna geçir.",
-      "Topuğunu destekleyip ayak ucunu kendine çek.",
-      "Yavaşça indir ve taraf değiştir."
+      "Sehpaya veya sağlam bir yüzeye otur; çalışan bacağını öne uzatıp topuğunu yere daya ve kulplu ağırlığı ayak sırtına sabitle.",
+      "Diğer ayağını dengede yere bas ve gövdeni dik tut.",
+      "Topuğun yerde sabitken ayak parmaklarını kendine doğru yukarı çek.",
+      "Üstte kısa süre bekleyip yavaşça indir; tekrarlar bitince diğer bacakla tekrarla."
     ],
     "tips": [
       "Kulpun kaymadığından emin ol."
@@ -5806,9 +5825,9 @@
     "name": "Çift elle eğik bar itişi",
     "description": "Çapraz yukarı itiş göğüs ve ön omzu çalıştırır.",
     "instructions": [
-      "Bir ucu sabit barın boş ucunu iki elinle göğsünde tut.",
-      "Barı ileri ve yukarı it.",
-      "Kontrollü şekilde geri getir."
+      "Bir ucu landmine yuvasına sabitlenmiş barın plakalı ucunu iki elinle göğüs hizasında kavra.",
+      "Ayaklarını sabit tutup karnını sık; barı doğal yayı boyunca ileri ve yukarı it.",
+      "Dirseklerini kilitlemeden üstte dur ve kontrollü biçimde göğüs hizasına indir."
     ],
     "tips": [
       "Kaburgalarını öne çıkarma."
@@ -5866,9 +5885,10 @@
     "name": "Barda barfiksle yükselme",
     "description": "Çekişten itişe geçerek vücudu desteğin üzerine taşır.",
     "instructions": [
-      "Üstünde ve iki yanında yeterli geçiş alanı bulunan yüksek sabit barı kavrayıp asıl.",
-      "Göğsünü bara doğru çekip iki omzunu birlikte barın üzerine geçir.",
-      "Kollarını açarak yüksel ve hareketi tersine çevirerek asılı konuma dön."
+      "Barfiks demirini omuz genişliğinde, mümkünse derin tutuşla (false grip) kavra.",
+      "Dirseklerini aşağı çekip göğsünü bara doğru patlayıcı biçimde yükselt.",
+      "Göğsün bar hizasına yaklaştığında gövdeni öne eğip dirseklerini barın üzerine geçirerek geçişi tamamla.",
+      "Üstte kollarını düzleştirerek itişi bitir, ardından kontrollü biçimde asılı konuma in."
     ],
     "tips": [
       "İki omzunu birlikte geçir."
@@ -5878,9 +5898,10 @@
     "name": "Kalça köprüsünde tek kolla kulplu ağırlık itişi",
     "description": "Göğüs itişi sırasında kalça ve gövdeyi dengeler.",
     "instructions": [
-      "Sırtüstü yatıp dizlerini bük ve ağırlığı tek elle göğüs hizasında tut.",
-      "Kalçanı kaldırıp ağırlığı yukarı it.",
-      "Dirseğini yere kontrollü indir ve taraf değiştir."
+      "Sırtüstü yat, dizlerini bük ve tek elinde kulplu ağırlığı göğsünün üzerinde tut.",
+      "Topuklarınla yere bastırarak kalçanı omuz–diz düz çizgisine kaldır (köprü pozisyonu).",
+      "Kalçan yukarıdayken ağırlığı tavan yönüne itip kontrollü biçimde başlangıç konumuna indir.",
+      "Kalçanı ve ağırlığı kontrollü biçimde başlangıca getir; bir tarafı bitirip diğer kolla tekrarla."
     ],
     "tips": [
       "Kalçanı döndürme."
@@ -6063,9 +6084,10 @@
     "name": "İki elde plaka sıkıştırma",
     "description": "Her elde iki ince plaka parmak uçlarıyla sıkıştırılır. Tutuş süreyle ölçülür.",
     "instructions": [
-      "İki çift ince plaka hazırla. Her çiftin düz yüzlerini dışa çevir.",
-      "Her elinde bir çifti başparmağın ve diğer parmakların arasında sıkıştır.",
-      "Plakaları bacaklarından uzakta sabit tut ve kontrollü bırak."
+      "İki çift ince ağırlık plakasını düz yüzleri dışa bakacak şekilde yere koy.",
+      "Her elinle bir çifti başparmağın ve diğer parmakların arasında kenarlarından sıkıştır.",
+      "Dik dur ve kolların düzken plakaları uyluklarından hafifçe uzakta tut.",
+      "Hedeflenen süre boyunca plakaları kaydırmadan sabitleyip kontrollü biçimde yere bırak."
     ],
     "tips": [
       "Tutuş süresini tekrar sayısıyla karıştırma."
@@ -6172,9 +6194,10 @@
     "name": "Yan yatarak iç bacak kaldırma",
     "description": "Alttaki bacağın iç kaslarını çalıştırır.",
     "instructions": [
-      "Yan yat ve üst ayağını alt dizinin önüne bas.",
-      "Alttaki düz bacağını kaldır.",
-      "İndirip taraf değiştir."
+      "Yan yat; alttaki bacağını düz uzat, üstteki bacağını büküp ayağını alt bacağın önüne yere bas.",
+      "Gövdeni sabit tutarak alttaki düz bacağını yukarı doğru kaldır.",
+      "Üstte iç bacağını sıkıp kısa süre bekle, ardından kontrollü biçimde indir.",
+      "Bir taraftaki tekrarları tamamladıktan sonra diğer yana dönerek taraf değiştir."
     ],
     "tips": [
       "Kalçanı geriye yatırma."
@@ -6196,9 +6219,9 @@
     "name": "Yan yatarak bacak kaldırma",
     "description": "Bacağı yana kaldırarak kalça çevresinde dengeyi geliştirir.",
     "instructions": [
-      "Yan yat ve bacaklarını düz uzat.",
-      "Üstteki veya serbest bacağını yana doğru kaldır.",
-      "Kontrollü indir ve taraf değiştir."
+      "Yan yat, alt bacağını hafif büküp denge kur ve üst bacağını düz uzat.",
+      "Kalçanı geriye döndürmeden üst bacağını kontrollü biçimde yukarı kaldır.",
+      "Üstte kısa süre bekleyip yavaşça indir; tekrarları bitirip taraf değiştir."
     ],
     "tips": [
       "Ayak ucunu öne dönük tut."
@@ -6244,10 +6267,10 @@
     "name": "Halterle koparma",
     "description": "Patlayıcı kalça uzatmasıyla ağırlığı tek harekette baş üzerine taşır.",
     "instructions": [
-      "Barı yerde geniş kavra ve dizlerini geçene kadar yükselt.",
-      "Barı yakalarken çömelmeye hazırlan.",
-      "Kalçanı hızla açarak ağırlığı gövdene yakın yükselt.",
-      "Kollarını yukarı uzatarak yükün altında dengeni bul ve doğrul."
+      "Halteri geniş (snatch) tutuşla kavra, sırtını düz tut ve ayak tabanlarını yere tam bas.",
+      "Bacaklarından ve kalçandan hızla güç alarak halteri gövdene yakın şekilde yukarı çek.",
+      "Ağırlık yükselirken hızla altına çömelip kollarını başının üzerinde kilitleyerek (overhead squat) barı karşıla.",
+      "Dengeni koruyarak çömelmeden tamamen doğrul ve kontrollü biçimde başlangıca dön."
     ],
     "tips": [
       "Yükü öne savurma."
@@ -6257,10 +6280,10 @@
     "name": "Halterle makas silkme",
     "description": "Bacaklardan güç alarak ağırlığı baş üzerinde yakalamayı geliştirir.",
     "instructions": [
-      "Halteri omuzlarına al ve yakalarken ayaklarını öne ve geriye ayır.",
-      "Dizlerini hafif büküp hızla doğrularak yükü yukarı gönder.",
-      "Yükün altına girerek kolların uzatılmış halde yakala ve dik dur.",
-      "Ayaklarını hizala."
+      "Halteri omuzlarının önünde (front rack) tut, ayaklarını kalça genişliğinde yerleştir ve karnını sık.",
+      "Gövdeni dik tutarak dizlerini hafif büküp (dip) bacaklarından güç alarak barı yukarı it.",
+      "Bar başının üzerine çıkarken bir ayağını öne, diğerini geriye açarak makas pozisyonunda kollar düz şekilde karşıla.",
+      "Önce ön ayağını, sonra arka ayağını merkeze toplayarak dik duruşu tamamla ve barı omuzlarına indir."
     ],
     "tips": [
       "Yükü ayaklarının üzerinde dengede tut."

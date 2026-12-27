@@ -25,6 +25,10 @@ mkdirSync(imageDir, { recursive: true });
 
 const repdbRoot = loadJson('repdb', 'exercises.json');
 const freeExercises = loadJson('free-exercise-db', 'exercises.json');
+const overridesPath = path.join(projectRoot, 'scripts', 'catalog-overrides.json');
+const catalogOverrides = existsSync(overridesPath)
+  ? JSON.parse(readFileSync(overridesPath, 'utf8'))
+  : {};
 
 const repdbLicense = {
   source: 'RepDB',
@@ -98,10 +102,13 @@ for (const exercise of repdbRoot.exercises) {
   }
 
   const normalizedName = normalize(exercise.name_en);
-  const freeMatch = freeByName.get(normalizedName);
+  const override = catalogOverrides[exercise.id] ?? null;
+  const freeMatch = override?.useRepdbInstructions || override?.instructions
+    ? null
+    : freeByName.get(normalizedName);
   const primaryMuscles = exercise.primary_muscles ?? [];
   const secondaryMuscles = exercise.secondary_muscles ?? [];
-  const equipment = exercise.equipment ? [exercise.equipment] : [];
+  const equipment = override?.equipment ?? (exercise.equipment ? [exercise.equipment] : []);
 
   const sources = [
     {
@@ -127,19 +134,27 @@ for (const exercise of repdbRoot.exercises) {
   if (freeMatch?.instructions?.length) licenses.push(freeLicense);
   if (visualOverride) licenses.push(...visualOverride.licenses);
 
+  const resolvedInstructions = override?.instructions
+    ? override.instructions
+    : override?.useRepdbInstructions
+      ? exercise.instructions_en
+      : freeMatch?.instructions?.length
+        ? freeMatch.instructions
+        : exercise.instructions_en;
+
   exerciseRows.push({
     id: exercise.id,
     name: exercise.name_en,
-    description: exercise.description_en,
-    instructions: freeMatch?.instructions?.length ? freeMatch.instructions : exercise.instructions_en,
-    tips: exercise.tips_en ?? [],
+    description: override?.description ?? exercise.description_en,
+    instructions: resolvedInstructions,
+    tips: override?.tips ?? exercise.tips_en ?? [],
     category: exercise.category,
     bodyPart: exercise.body_part,
     difficulty: exercise.difficulty,
     equipment,
     primaryMuscles,
     secondaryMuscles,
-    isUnilateral: exercise.is_unilateral ?? false,
+    isUnilateral: override?.isUnilateral ?? exercise.is_unilateral ?? false,
     imageStart: startFile,
     imagePeak: peakFile,
     source: sources,

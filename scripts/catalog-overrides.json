@@ -1,0 +1,82 @@
+{
+  "box-squat": {
+    "useRepdbInstructions": true
+  },
+  "flutter-kicks": {
+    "useRepdbInstructions": true
+  },
+  "spider-curl": {
+    "useRepdbInstructions": true
+  },
+  "barbell-ab-rollout": {
+    "useRepdbInstructions": true
+  },
+  "one-arm-kettlebell-row": {
+    "useRepdbInstructions": true
+  },
+  "trx-lunge": {
+    "instructions": [
+      "Stand facing the anchor point of the suspension trainer and hold one handle in each hand at waist height.",
+      "Keep your chest up, elbows softly bent, and light tension on the straps.",
+      "Step one foot back into a reverse lunge and lower your back knee toward the floor.",
+      "Keep your front knee stacked above your ankle and use the straps lightly for balance.",
+      "Drive through your front heel to stand back up, then repeat on the other leg."
+    ]
+  },
+  "tricep-kickback": {
+    "isUnilateral": true,
+    "instructions": [
+      "Hold a dumbbell in one hand and hinge forward at the hips with a flat back.",
+      "Tuck your working upper arm close to your side with the elbow bent at 90 degrees.",
+      "Extend your elbow straight back until the arm is fully straightened, squeezing the triceps.",
+      "Pause briefly at the top without swinging the shoulder.",
+      "Lower the dumbbell back to 90 degrees with control. Complete all reps on one side, then switch arms."
+    ]
+  },
+  "kettlebell-lunge-press": {
+    "instructions": [
+      "Hold a kettlebell in the rack position at shoulder height with one arm.",
+      "Step forward into a lunge with the opposite leg while keeping the kettlebell steady at your shoulder.",
+      "Drive through your front foot to stand back up while pressing the kettlebell straight overhead.",
+      "Lower the kettlebell back to your shoulder under control.",
+      "Complete all reps on one side, then switch sides."
+    ]
+  },
+  "archer-pull-ups": {
+    "isUnilateral": true
+  },
+  "archer-push-ups": {
+    "isUnilateral": true
+  },
+  "banded-clamshell": {
+    "isUnilateral": true
+  },
+  "banded-pallof-press": {
+    "isUnilateral": true
+  },
+  "cable-tricep-kickback": {
+    "isUnilateral": true
+  },
+  "kettlebell-swing-clean": {
+    "isUnilateral": true
+  },
+  "renegade-row": {
+    "isUnilateral": true
+  },
+  "side-lying-hip-adduction": {
+    "isUnilateral": true
+  },
+  "landmine-press": {
+    "isUnilateral": false
+  },
+  "plate-pinch": {
+    "isUnilateral": false,
+    "instructions": [
+      "Place two pairs of thin weight plates on the floor with their smooth sides facing outward.",
+      "Grip one pair in each hand by pinching the rims between your fingers and thumb.",
+      "Stand tall and hold the plates slightly away from your thighs with straight arms.",
+      "Hold for the target duration without letting the plates slip.",
+      "Lower the plates back to the floor under control."
+    ]
+  }
+}
