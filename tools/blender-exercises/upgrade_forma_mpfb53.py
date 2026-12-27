@@ -56,6 +56,19 @@ VIEW_YAW = {
     "standing-side-bend-flow": 78,
 }
 
+# Ayak/diz zemine gömülen veya boşlukta asılı kalan 9 sahne için ölçülmüş Plane Z hizalamaları
+FLOOR_Z_OVERRIDES = {
+    "muscle-ups": -1.85,
+    "ring-muscle-up": -1.85,
+    "weighted-dips": -1.28,
+    "banded-kneeling-hip-thrust": -0.615,
+    "inverted-row": -0.215,
+    "ring-row": -0.690,
+    "rings-inverted-row": -0.215,
+    "half-kneeling-hip-flexor-rock": -0.635,
+    "low-lunge-to-half-split": -0.655,
+}
+
 
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
@@ -764,9 +777,12 @@ def render_one(exercise_id, blend_path, entry, out_dir, args):
     add_secondary(src_body, entry)
     prepare_equipment(exercise_id, scene, cam)
 
-    # Fix 2A: Kamera zemin düzleminin (Plane) altında veya hizasındaysa düzlemi gizle (23 siyah engelli sahne)
+    # Fix 2A: Ölçülen zemin düzlemi (Plane) Z hizalamasını uygula; kamera altındaysa gizle
+    floor_z = FLOOR_Z_OVERRIDES.get(exercise_id)
     for obj in list(bpy.data.objects):
         if obj.type == "MESH" and obj.name.startswith("Plane"):
+            if floor_z is not None:
+                obj.location.z = floor_z
             if cam.location.z <= obj.location.z + 0.05:
                 obj.hide_render = True
                 obj.hide_viewport = True

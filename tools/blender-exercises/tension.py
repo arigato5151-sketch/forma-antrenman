@@ -492,7 +492,13 @@ def suspension(u):
     curl = name == "trx-bicep-curl"
     yfly = name == "trx-y-fly"
     face = name == "trx-face-pull"
-    tilt = (0.66 - 0.42 * u) if forward else -0.66 + (0.52 if yfly else 0.37) * u
+    tilt = (
+        (0.24 + 0.42 * u)
+        if name == "trx-tricep-extension"
+        else (0.66 - 0.42 * u)
+        if forward
+        else -0.66 + (0.52 if yfly else 0.37) * u
+    )
     B = rx(tilt)
     P = V((0, 0, -0.85)) + B @ V((0, 0, 0.85))
     pose("body", P, B)

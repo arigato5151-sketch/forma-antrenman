@@ -147,7 +147,7 @@ def animate_core(u):
         "bicycle-crunch": 0.31,
         "cross-body-crunch": 0.43 * u,
         "heel-touches": 0.22,
-        "v-ups": 0.91 * u,
+        "v-ups": 0.68 * u,
         "jackknife-sit-up": 0.78 * u,
         "cocoons": 0.54 * u,
         "flutter-kicks": 0.14,
@@ -164,9 +164,11 @@ def animate_core(u):
         lift, bend, spread = 0.80, 1.91, 0
         if fold:
             lift, bend = (
-                0.055 + (2.17 if tuck else 1.12 if name == "v-ups" else 1.37) * u,
-                (1.96 if tuck else 0.22 if name == "jackknife-sit-up" else 0.035) * u,
+                0.055 + (2.17 if tuck else 0.88 if name == "v-ups" else 1.37) * u,
+                (1.96 if tuck else 0.22 if name == "jackknife-sit-up" else 0.03) if name != "v-ups" else 0.03,
             )
+            if name != "v-ups":
+                bend *= u
         if bike:
             phase = (1 + s * wave) / 2
             lift, bend = 0.22 + 1.98 * phase, 1.73 * phase
@@ -203,7 +205,7 @@ def animate_core(u):
             reach(s, A, W, pole, palm)
             continue
         elif fold:
-            arc = 0.16 + u * (2.88 if tuck else 2.63 if name == "v-ups" else 2.24)
+            arc = 0.16 + u * (2.88 if tuck else 2.15 if name == "v-ups" else 2.24)
             W = A + V((0, 0.56 * cos(arc), 0.56 * sin(arc)))
             pole = V((s, 0, 0))
         elif heels:

@@ -242,9 +242,7 @@ def animate_weighted(u):
 
     dip = 0.54 * sin(pi * min(1, u * 2.2)) if "push-press" in name else 0
     if name == "push-jerk":
-        dip = 0.63 * sin(pi * min(1, u * 2.35)) + 0.48 * sin(
-            pi * max(0, (u - 0.55) / 0.45)
-        )
+        dip = 0.63 * sin(pi * min(1, u * 2.35)) + 0.44 * max(0, min(1, (u - 0.56) / 0.36))
     angle = pi / 2 if chair or horizontal else 0.48 if bent and not supported else dip
     lower = (
         0 if chair or horizontal else -0.19 if bent and not supported else -dip * 0.78

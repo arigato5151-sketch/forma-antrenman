@@ -1545,4 +1545,5 @@ os.makedirs(name, exist_ok=True)
 b.ops.wm.save_as_mainfile(filepath=os.path.abspath(name + "/motion.blend"))
 
 
-render_clip(name)
+if os.environ.get("FORMA_SAVE_ONLY") != "1":
+    render_clip(name)

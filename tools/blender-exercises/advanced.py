@@ -117,13 +117,16 @@ def lift(u):
     elif jerk:
         bend = 0.546 * sin(pi * min(1, u / 0.54))
     elif not swinging and name not in ("muscle-snatch", "kettlebell-sumo-high-pull"):
-        bend += (0.33 if "power" in name or "split" in name else 0.764) * sin(
-            pi * catch
-        )
+        if name in ("hang-clean", "snatch"):
+            bend += 0.85 * phase(u, 0.50, 0.92)
+        else:
+            bend += (0.33 if "power" in name or "split" in name else 0.764) * sin(
+                pi * catch
+            )
     if "jerk" in name:
-        bend += 0.418 * sin(pi * phase(u, 0.65, 1))
+        bend += 0.44 * phase(u, 0.56, 0.92)
     split_dist = (
-        0.369 * sin(pi * phase(u, 0.49, 1))
+        0.38 * phase(u, 0.46, 0.92)
         if "split" in name or name == "clean-and-jerk"
         else 0
     )
@@ -785,8 +788,11 @@ def back_motion(u):
         A = P + B @ V((s * 0.212, 0.025, 0.535))
         T, L = rx(thigh), rx(shin)
         if name == "90-90-switch":
-            T = rz(s * 0.933 + w * 0.464) @ rx(-1.487 - 0.192 * (1 - abs(w)))
-            L = rz(1.292 * w) @ rx(-1.594 + 0.396 * (1 - abs(w)))
+            mid = 1 - abs(w)
+            yaw_t = s * 0.45 + w * 0.85
+            T = rz(yaw_t) @ rx(-1.57 + 0.72 * mid)
+            # İki diz de her aşamada 90° bükülü kalsın; uçlarda iki bacak da tam 90/90 açısında yatar
+            L = rz(yaw_t - w * 1.57) @ rx(-1.57 - 0.72 * mid)
         elif seated_motion:
             T = L = rz(s * 0.492) @ T
         if "windshield" in name:
@@ -865,8 +871,10 @@ def lateral_floor(u):
             and s > 0
         ):
             angle = 0.897 * u
-        if (name == "side-lying-hip-adduction" or copen) and s < 0:
+        if copen and s < 0:
             angle = 0.387 * u
+        if name == "side-lying-hip-adduction" and s < 0:
+            angle = 0.45 * u
         if raised:
             angle -= 0.31 * u
             if copen and s > 0:
@@ -886,7 +894,9 @@ def lateral_floor(u):
             T = T @ rx(-.55)
             L = L @ rx(-.55)
         if name == "side-lying-hip-adduction" and s > 0:
-            T = T @ rx(-1.08)
+            # Üst bacak öne bükülü sabit yerde; alt bacak (s=-1) düz şekilde yukarı kalkar
+            T = Matrix.Rotation(-pi / 2, 3, "Y") @ rx(pi / 2 - 0.95)
+            L = Matrix.Rotation(-pi / 2, 3, "Y") @ rx(pi / 2 + 0.55)
         if name == "pilates-kneeling-side-kick" and s < 0:
             T = rx(0.25)
             L = rx(1.49)
@@ -1049,21 +1059,22 @@ def more_motion(u):
             P.z = 0.151 * sin(pi * u) - 0.061 * u
         else:
             box = name == "box-jump"
-            air = phase(u, 0.258, 0.992)
+            air = phase(u, 0.22, 0.80) if box else phase(u, 0.258, 0.992)
             bend = (
-                1 - phase(u, 0.022, 0.464) + (0.706 * phase(u, 0.774, 1) if box else 0)
+                (0.78 * (1 - phase(u, 0.0, 0.35)) + 0.52 * phase(u, 0.72, 1.0))
+                if box
+                else (1 - phase(u, 0.022, 0.464))
             )
             thigh = -1.303 * bend
             shin = 0.627 * bend
             P = V(
                 (
                     0,
-                    -0.557 * air if box else 0.45 * sin(-thigh) - 0.4 * sin(shin),
+                    -0.592 * air if box else 0.45 * sin(-thigh) - 0.4 * sin(shin),
                     0.45 * cos(thigh)
                     + 0.4 * cos(shin)
                     - 0.85
-                    + 0.304 * 4 * air * (1 - air)
-                    + (0.377 * air if box else 0),
+                    + ((0.42 * air + 0.24 * sin(pi * air)) if box else (0.304 * 4 * air * (1 - air))),
                 )
             )
             B = rx(0.562 * bend)
