@@ -1,13 +1,13 @@
 export const colors = {
-  background: '#F4F4EF',
-  surface: '#FFFFFF',
-  ink: '#202522',
-  muted: '#6E7771',
-  line: '#E3E7DF',
+  background: '#171719',
+  surface: '#242427',
+  ink: '#F4F3F1',
+  muted: '#AAA9AE',
+  line: '#36363A',
   accent: '#C6F36B',
-  accentDark: '#8EBB32',
-  dark: '#202522',
-  soft: '#EAF0E2',
+  accentDark: '#C6F36B',
+  dark: '#202023',
+  soft: '#303034',
   danger: '#C54E44',
 };
 

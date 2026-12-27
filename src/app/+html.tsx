@@ -33,4 +33,4 @@ export default function Root({ children }: PropsWithChildren) {
   );
 }
 
-const responsiveBackground = `body { background-color: #F4F4EF; }`;
+const responsiveBackground = `body { background-color: #171719; }`;

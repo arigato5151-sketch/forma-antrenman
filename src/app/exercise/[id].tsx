@@ -1,11 +1,14 @@
+import { ExerciseNote } from '@/components/ExerciseNote';
 import { useCallback, useEffect, useState } from 'react';
 import { Animated, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { Link, Stack, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useSQLiteContext } from '@/db/provider';
 
 import { exerciseImages } from '@/data/exerciseImages';
-import { bodyPartLabel, categoryLabel, difficultyLabel, equipmentLabel, muscleLabel } from '@/data/labels';
+import { bilingualExerciseName, englishExerciseName, localizeExercise } from '@/data/localization';
+import { bodyPartLabel, categoryLabel, difficultyLabel, equipmentSummary, muscleLabel } from '@/data/labels';
 import type { Exercise } from '@/data/types';
 import { getExerciseById, setExerciseFavorite } from '@/db/database';
 import { colors, radius } from '@/theme';
@@ -30,7 +33,7 @@ export default function ExerciseDetailScreen() {
   }, [loadExercise]);
 
   useEffect(() => {
-    if (!exercise) return;
+    if (!exercise || exerciseImages[exercise.id]?.video != null) return;
     const loop = Animated.loop(Animated.sequence([
       Animated.delay(800),
       Animated.timing(fade, { toValue: 1, duration: 1100, useNativeDriver: true }),
@@ -60,13 +63,13 @@ export default function ExerciseDetailScreen() {
   }
 
   const images = exerciseImages[exercise.id];
-  const equipment = exercise.equipment.length
-    ? exercise.equipment.map(equipmentLabel).join(' · ')
-    : 'Vücut ağırlığı';
+  const equipment = equipmentSummary(exercise);
+  const displayExercise = localizeExercise(exercise);
+  const englishName = englishExerciseName(exercise);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <Stack.Screen options={{ title: exercise.name }} />
+      <Stack.Screen options={{ title: bilingualExerciseName(exercise) }} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.topBar}>
           <Link href="/" asChild>
@@ -78,29 +81,60 @@ export default function ExerciseDetailScreen() {
         </View>
 
         <View style={styles.hero}>
+          <View style={[styles.imageFrame, images.video != null && styles.referenceVideoFrame]}>
+            {images.video != null ? (
+              <ExerciseVideo key={exercise.id} source={images.video} />
+            ) : (
+              <>
+                <Image source={images.start} style={styles.pose} resizeMode="contain" />
+                <Animated.Image source={images.peak} style={[styles.pose, styles.peakPose, { opacity: fade }]} resizeMode="contain" />
+                <View style={styles.poseLabels}>
+                  <View style={styles.poseLabel}><Text style={styles.poseLabelText}>BAŞLANGIÇ</Text></View>
+                  <View style={styles.poseLabel}><Text style={styles.poseLabelText}>TEPE</Text></View>
+                </View>
+                <View style={styles.animationHint}><View style={styles.animationDot} /><Text style={styles.animationText}>YUMUŞAK GEÇİŞ</Text></View>
+              </>
+            )}
+          </View>
           <View style={styles.heroMeta}>
             <Text style={styles.heroCategory}>{categoryLabel(exercise.category).toLocaleUpperCase('tr-TR')}</Text>
             <Text style={styles.heroDot}>·</Text>
             <Text style={styles.heroCategory}>{bodyPartLabel(exercise.bodyPart).toLocaleUpperCase('tr-TR')}</Text>
           </View>
-          <Text style={styles.title}>{exercise.name}</Text>
-          <Text style={styles.description}>{exercise.description}</Text>
-          <View style={styles.imageFrame}>
-            <Image source={images.start} style={styles.pose} resizeMode="contain" />
-            <Animated.Image source={images.peak} style={[styles.pose, styles.peakPose, { opacity: fade }]} resizeMode="contain" />
-            <View style={styles.poseLabels}>
-              <View style={styles.poseLabel}><Text style={styles.poseLabelText}>BAŞLANGIÇ</Text></View>
-              <View style={styles.poseLabel}><Text style={styles.poseLabelText}>TEPE</Text></View>
-            </View>
-            <View style={styles.animationHint}><View style={styles.animationDot} /><Text style={styles.animationText}>YUMUŞAK GEÇİŞ</Text></View>
-          </View>
+          <Text style={styles.title}>{displayExercise.name}</Text>
+          {englishName ? <Text style={styles.englishTitle}>{englishName}</Text> : null}
+          <Text style={styles.description}>{displayExercise.description}</Text>
         </View>
 
         <View style={styles.facts}>
           <Fact label="EKİPMAN" value={equipment} />
+        </View>
+        <View style={styles.facts}>
           <Fact label="SEVİYE" value={difficultyLabel(exercise.difficulty)} />
           <Fact label="BÖLGE" value={bodyPartLabel(exercise.bodyPart)} />
         </View>
+
+        <Link
+          href={{
+            pathname: '/coach',
+            params: {
+              exerciseId: exercise.id,
+              prompt: `${displayExercise.name} hareketinde form ipuçları ve alternatifleri neler?`,
+            },
+          }}
+          asChild
+        >
+          <Pressable accessibilityRole="button" style={styles.coachCard}>
+            <View style={styles.coachMark}><Text style={styles.coachMarkText}>✦</Text></View>
+            <View style={styles.coachCopy}>
+              <Text style={styles.coachTitle}>Bu hareketi AI Koça sor</Text>
+              <Text style={styles.coachSubtitle}>Form ipucu, ekipman uyarlaması veya alternatif iste</Text>
+            </View>
+            <Text style={styles.coachArrow}>›</Text>
+          </Pressable>
+        </Link>
+
+        <ExerciseNote key={exercise.id} id={exercise.id} />
 
         <Section title="Hedef kaslar">
           <Text style={styles.muscleLabel}>BİRİNCİL</Text>
@@ -111,7 +145,7 @@ export default function ExerciseDetailScreen() {
             <>
               <Text style={[styles.muscleLabel, styles.secondaryLabel]}>İKİNCİL</Text>
               <View style={styles.muscleRow}>
-                {exercise.secondaryMuscles.map((muscle) => <View style={[styles.muscleChip, styles.secondaryChip]} key={muscle}><Text style={styles.secondaryText}>{muscleLabel(muscle)}</Text></View>)}
+                {exercise.secondaryMuscles.map((muscle) => <View style={[styles.muscleChip, styles.secondaryChip]} key={muscle}><Text style={[styles.muscleText, styles.secondaryText]}>{muscleLabel(muscle)}</Text></View>)}
               </View>
             </>
           ) : null}
@@ -119,7 +153,7 @@ export default function ExerciseDetailScreen() {
 
         <Section title="Nasıl yapılır?">
           <View style={styles.steps}>
-            {exercise.instructions.map((instruction, index) => (
+            {displayExercise.instructions.map((instruction, index) => (
               <View key={`${index}-${instruction.slice(0, 15)}`} style={styles.step}>
                 <View style={styles.stepNumber}><Text style={styles.stepNumberText}>{String(index + 1).padStart(2, '0')}</Text></View>
                 <Text style={styles.stepText}>{instruction}</Text>
@@ -128,22 +162,31 @@ export default function ExerciseDetailScreen() {
           </View>
         </Section>
 
-        {exercise.tips.length ? (
+        {displayExercise.tips.length ? (
           <Section title="Form ipuçları">
-            {exercise.tips.map((tip, index) => <Text key={`${index}-${tip.slice(0, 12)}`} style={styles.tip}>•  {tip}</Text>)}
+            {displayExercise.tips.map((tip, index) => <Text key={`${index}-${tip.slice(0, 12)}`} style={styles.tip}>•  {tip}</Text>)}
           </Section>
         ) : null}
 
         <Section title="Kaynak ve lisans">
-          {exercise.license.map((license) => (
-            <Pressable key={`${license.source}-${license.name}`} onPress={() => void Linking.openURL(license.url)} style={styles.licenseRow}>
-              <View style={styles.licenseMark}><Text style={styles.licenseMarkText}>↗</Text></View>
-              <View style={styles.licenseCopy}>
-                <Text style={styles.licenseName}>{license.name}</Text>
-                <Text style={styles.licenseAttribution}>{license.attribution}{license.shareAlike ? ' · Aynı lisansla paylaşım' : ''}</Text>
-              </View>
-            </Pressable>
-          ))}
+          {exercise.license.map((license) => {
+            const row = (
+              <>
+                <View style={styles.licenseMark}><Text style={styles.licenseMarkText}>{license.url ? '↗' : '•'}</Text></View>
+                <View style={styles.licenseCopy}>
+                  <Text style={styles.licenseName}>{license.name}</Text>
+                  <Text style={styles.licenseAttribution}>{license.attribution}{license.shareAlike ? ' · Aynı lisansla paylaşım' : ''}</Text>
+                </View>
+              </>
+            );
+            return license.url ? (
+              <Pressable key={`${license.source}-${license.name}`} onPress={() => void Linking.openURL(license.url!)} style={styles.licenseRow}>
+                {row}
+              </Pressable>
+            ) : (
+              <View key={`${license.source}-${license.name}`} style={styles.licenseRow}>{row}</View>
+            );
+          })}
         </Section>
 
         <View style={styles.bottomAttribution}><Text style={styles.bottomAttributionText}>Exercise data by RepDB (repdb.co)</Text></View>
@@ -153,7 +196,29 @@ export default function ExerciseDetailScreen() {
 }
 
 function Fact({ label, value }: { label: string; value: string }) {
-  return <View style={styles.fact}><Text style={styles.factLabel}>{label}</Text><Text style={styles.factValue} numberOfLines={2}>{value}</Text></View>;
+  return <View style={styles.fact}><Text style={styles.factLabel}>{label}</Text><Text style={styles.factValue}>{value}</Text></View>;
+}
+
+function ExerciseVideo({ source }: { source: number }) {
+  const player = useVideoPlayer(
+    source,
+    (videoPlayer) => {
+      videoPlayer.loop = true;
+      videoPlayer.muted = true;
+      videoPlayer.play();
+    },
+  );
+
+  return (
+    <VideoView
+      player={player}
+      onFirstFrameRender={() => player.play()}
+      style={styles.referenceVideo}
+      contentFit="contain"
+      nativeControls={false}
+      allowsPictureInPicture={false}
+    />
+  );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -170,13 +235,16 @@ const styles = StyleSheet.create({
   favoriteButton: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, height: 42, justifyContent: 'center', width: 42 },
   favoriteStar: { color: colors.muted, fontSize: 24, lineHeight: 27 },
   favoriteActive: { color: '#E39E1B' },
-  hero: { backgroundColor: colors.dark, borderRadius: 27, overflow: 'hidden', padding: 18 },
+  hero: { backgroundColor: 'transparent', overflow: 'hidden' },
   heroMeta: { alignItems: 'center', flexDirection: 'row', gap: 7 },
   heroCategory: { color: colors.accent, fontSize: 9, fontWeight: '900', letterSpacing: 1.2 },
   heroDot: { color: '#A9B3AC', fontSize: 12 },
   title: { color: '#FFFFFF', fontSize: 28, fontWeight: '900', letterSpacing: -0.8, lineHeight: 34, marginTop: 11 },
+  englishTitle: { color: colors.muted, fontSize: 15, fontWeight: '700', lineHeight: 20, marginTop: 3 },
   description: { color: '#D4DAD5', fontSize: 13, lineHeight: 20, marginTop: 8 },
-  imageFrame: { aspectRatio: 1, backgroundColor: '#E9EFE3', borderRadius: 22, marginTop: 16, overflow: 'hidden', position: 'relative', width: '100%' },
+    imageFrame: { aspectRatio: 1.08, backgroundColor: '#242427', borderRadius: 26, marginBottom: 17, overflow: 'hidden', position: 'relative', width: '100%' },
+  referenceVideoFrame: { aspectRatio: 1, backgroundColor: '#1b1b1d', borderRadius: 0 },
+  referenceVideo: { height: '100%', width: '100%' },
   pose: { height: '100%', left: 0, position: 'absolute', top: 0, width: '100%' },
   peakPose: { zIndex: 1 },
   poseLabels: { bottom: 13, flexDirection: 'row', justifyContent: 'space-between', left: 13, position: 'absolute', right: 13, zIndex: 2 },
@@ -184,21 +252,28 @@ const styles = StyleSheet.create({
   poseLabelText: { color: colors.ink, fontSize: 8, fontWeight: '900', letterSpacing: 1 },
   animationHint: { alignItems: 'center', backgroundColor: colors.accent, borderRadius: radius.pill, flexDirection: 'row', gap: 6, paddingHorizontal: 9, paddingVertical: 6, position: 'absolute', right: 12, top: 12, zIndex: 2 },
   animationDot: { backgroundColor: colors.ink, borderRadius: radius.pill, height: 5, width: 5 },
-  animationText: { color: colors.ink, fontSize: 8, fontWeight: '900', letterSpacing: 0.8 },
+  animationText: { color: colors.background, fontSize: 8, fontWeight: '900', letterSpacing: 0.8 },
   facts: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.card, borderWidth: 1, flexDirection: 'row', gap: 8, justifyContent: 'space-between', marginTop: 12, padding: 14 },
   fact: { flex: 1 },
   factLabel: { color: colors.muted, fontSize: 8, fontWeight: '900', letterSpacing: 0.8 },
   factValue: { color: colors.ink, fontSize: 11, fontWeight: '800', lineHeight: 16, marginTop: 5 },
+  coachCard: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.card, borderWidth: 1, flexDirection: 'row', gap: 12, marginTop: 12, padding: 14 },
+  coachMark: { alignItems: 'center', backgroundColor: 'rgba(198, 243, 107, 0.16)', borderRadius: 12, height: 40, justifyContent: 'center', width: 40 },
+  coachMarkText: { color: colors.accent, fontSize: 18, fontWeight: '900' },
+  coachCopy: { flex: 1, gap: 3 },
+  coachTitle: { color: colors.ink, fontSize: 14, fontWeight: '800' },
+  coachSubtitle: { color: colors.muted, fontSize: 11, lineHeight: 16 },
+  coachArrow: { color: colors.accent, fontSize: 24, fontWeight: '800' },
   section: { marginTop: 22 },
   sectionTitle: { color: colors.ink, fontSize: 18, fontWeight: '900', letterSpacing: -0.3, marginBottom: 10 },
   sectionCard: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.card, borderWidth: 1, padding: 16 },
   muscleLabel: { color: colors.muted, fontSize: 8, fontWeight: '900', letterSpacing: 1 },
   muscleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 },
-  muscleChip: { backgroundColor: colors.accent, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 8 },
-  muscleText: { color: colors.ink, fontSize: 11, fontWeight: '800' },
+  muscleChip: { backgroundColor: '#A51328', borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 8 },
+  muscleText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
+  secondaryChip: { backgroundColor: '#FF858C' },
+  secondaryText: { color: '#4B0711' },
   secondaryLabel: { marginTop: 15 },
-  secondaryChip: { backgroundColor: colors.soft },
-  secondaryText: { color: colors.ink, fontSize: 11, fontWeight: '700' },
   steps: { gap: 16 },
   step: { alignItems: 'flex-start', flexDirection: 'row', gap: 11 },
   stepNumber: { alignItems: 'center', backgroundColor: colors.soft, borderRadius: 11, height: 34, justifyContent: 'center', width: 38 },

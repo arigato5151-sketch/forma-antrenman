@@ -8,7 +8,7 @@ export type ExerciseSource = {
 export type ExerciseLicense = {
   source: string;
   name: string;
-  url: string;
+  url?: string;
   attribution: string;
   author?: string;
   shareAlike?: boolean;

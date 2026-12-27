@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Link, router, useFocusEffect } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useSQLiteContext } from '@/db/provider';
 
 import { createProgram, getPrograms, type TrainingProgram } from '@/db/database';
 import { colors, radius } from '@/theme';
@@ -28,10 +28,29 @@ export default function ProgramsScreen() {
         <Text style={styles.eyebrow}>ANTRENMANINI PLANLA</Text>
         <Text style={styles.title}>Programlar</Text>
         <Text style={styles.subtitle}>Haftana uygun günleri ve hareketleri oluştur.</Text>
+        <Link href="/planner" asChild>
+          <Pressable style={styles.programCard}>
+            <View style={styles.programCopy}>
+              <Text style={styles.cardTitle}>Bana program hazırla</Text>
+              <Text style={styles.meta}>Hedefine ve ekipmanına göre düzenlenebilir taslak</Text>
+            </View>
+            <Text style={styles.arrow}>›</Text>
+          </Pressable>
+        </Link>
+        <Link href={{ pathname: '/coach', params: { mode: 'program' } }} asChild>
+          <Pressable style={styles.aiProgramCard}>
+            <View style={styles.aiMark}><Text style={styles.aiMarkText}>✦</Text></View>
+            <View style={styles.programCopy}>
+              <Text style={styles.cardTitle}>AI Koç ile program hazırla</Text>
+              <Text style={styles.meta}>Sana sorular sorarak kişisel program oluşturur ve kaydeder</Text>
+            </View>
+            <Text style={styles.aiArrow}>›</Text>
+          </Pressable>
+        </Link>
         <View style={styles.createCard}>
           <Text style={styles.cardTitle}>Yeni program</Text>
-          <TextInput value={name} onChangeText={setName} placeholder="Örn. Güç antrenmanı" placeholderTextColor={colors.muted} style={styles.input} returnKeyType="done" onSubmitEditing={() => void add()} />
-          <Pressable onPress={() => void add()} style={styles.primary}><Text style={styles.primaryText}>Program oluştur</Text></Pressable>
+          <TextInput accessibilityLabel="Program adı" value={name} onChangeText={setName} placeholder="Örn. Güç antrenmanı" placeholderTextColor={colors.muted} style={styles.input} returnKeyType="done" onSubmitEditing={() => void add()} />
+          <Pressable accessibilityRole="button" onPress={() => void add()} style={styles.primary}><Text style={styles.primaryText}>Program oluştur</Text></Pressable>
         </View>
         <Text style={styles.section}>Programlarım · {programs.length}</Text>
         {programs.length === 0 ? <Text style={styles.empty}>Henüz program yok. İlk programını yukarıdan oluştur.</Text> : programs.map((program) => (
@@ -58,10 +77,14 @@ const styles = StyleSheet.create({
   cardTitle: { color: colors.ink, fontSize: 15, fontWeight: '800' },
   input: { backgroundColor: colors.surface, borderRadius: radius.control, color: colors.ink, height: 48, paddingHorizontal: 14 },
   primary: { alignItems: 'center', backgroundColor: colors.accent, borderRadius: radius.control, padding: 13 },
-  primaryText: { color: colors.ink, fontSize: 13, fontWeight: '900' },
+  primaryText: { color: colors.background, fontSize: 13, fontWeight: '900' },
   section: { color: colors.ink, fontSize: 17, fontWeight: '900', marginTop: 18 },
   empty: { backgroundColor: colors.surface, borderRadius: radius.card, color: colors.muted, lineHeight: 20, padding: 18 },
   programCard: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.card, borderWidth: 1, flexDirection: 'row', gap: 12, padding: 15 },
+  aiProgramCard: { alignItems: 'center', backgroundColor: 'rgba(198, 243, 107, 0.1)', borderColor: colors.accent, borderRadius: radius.card, borderWidth: 1, flexDirection: 'row', gap: 12, padding: 15 },
+  aiMark: { alignItems: 'center', backgroundColor: colors.accent, borderRadius: 12, height: 42, justifyContent: 'center', width: 42 },
+  aiMarkText: { color: colors.background, fontSize: 19, fontWeight: '900' },
+  aiArrow: { color: colors.accent, fontSize: 28 },
   programMark: { alignItems: 'center', backgroundColor: colors.soft, borderRadius: 12, height: 44, justifyContent: 'center', width: 44 },
   programMarkText: { color: colors.accentDark, fontSize: 20, fontWeight: '900' },
   programCopy: { flex: 1, gap: 5 },

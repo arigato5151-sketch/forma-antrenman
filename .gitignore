@@ -7,6 +7,8 @@ node_modules/
 !/data-raw/README.md
 /assets/exercises/
 /assets/catalog/
+/assets/exercise-originals/
+/tools/blender-exercises/output/
 /src/data/exerciseImages.ts
 
 # Expo
@@ -46,3 +48,10 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# generated archives and caches
+/tools/colab-kaggle-video/*.zip
+/tools/blender-exercises/*.blend1
+**/__pycache__/
+*.pyc
+.ruff_cache/

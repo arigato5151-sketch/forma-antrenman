@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useSQLiteContext } from '@/db/provider';
 
 import { ExerciseCard } from '@/components/ExerciseCard';
 import catalogOptions from '../../../assets/catalog/catalog-options.json';
 import { getExercises, setExerciseFavorite } from '@/db/database';
 import type { Exercise } from '@/data/types';
-import { equipmentLabel, muscleLabel } from '@/data/labels';
+import { equipmentFilters, filterLabel, muscleLabel } from '@/data/labels';
 import type { ExerciseFilters } from '@/db/database';
 import { colors, radius } from '@/theme';
 
@@ -17,42 +18,48 @@ type CatalogOptions = {
 };
 
 const options = catalogOptions as CatalogOptions;
-const visibleMuscles = options.muscles.filter((muscle, index) =>
+const visibleMuscles = [...new Set(['calves', ...options.muscles.filter((muscle, index) =>
   options.muscles.findIndex((candidate) => muscleLabel(candidate) === muscleLabel(muscle)) === index,
-);
+)])];
 
 export default function LibraryScreen() {
   const db = useSQLiteContext();
-  const [search, setSearch] = useState('');
-  const [selectedMuscle, setSelectedMuscle] = useState<string | null>(null);
-  const [selectedEquipment, setSelectedEquipment] = useState<string | null>(null);
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [filters, setFilters] = useState<ExerciseFilters>({});
+  const { search = '', muscle: selectedMuscle = null, equipment: selectedEquipment = null, favoritesOnly = false } = filters;
+  const update = (patch: ExerciseFilters) => setFilters(previous => ({ ...previous, ...patch }));
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const filters = useMemo<ExerciseFilters>(() => ({
-    search,
-    muscle: selectedMuscle,
-    equipment: selectedEquipment,
-    favoritesOnly,
-  }), [favoritesOnly, search, selectedEquipment, selectedMuscle]);
+  const [error, setError] = useState('');
+  const filtered = Boolean(search || selectedEquipment || selectedMuscle || favoritesOnly);
 
-  const refresh = useCallback(async () => {
+  useFocusEffect(useCallback(() => {
+    let current = true;
+    setError('');
+    setLoading(true);
+    void getExercises(db, filters).then(rows => {
+      if (current) setExercises(rows);
+    }).catch(() => {
+      if (current) {
+        setExercises([]);
+        setError('Hareketler yüklenemedi.');
+      }
+    }).finally(() => {
+      if (current) setLoading(false);
+    });
+    return () => { current = false; };
+  }, [db, filters]));
+
+  const toggleFavorite = async (exercise: Exercise) => {
     try {
-      setExercises(await getExercises(db, filters));
-    } finally {
-      setLoading(false);
+      await setExerciseFavorite(db, exercise.id, !exercise.isFavorite);
+      setFilters(previous => ({ ...previous }));
+    } catch {
+      setError('Favoriler güncellenemedi.');
     }
-  }, [db, filters]);
+  };
 
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  const toggleFavorite = useCallback(async (exercise: Exercise) => {
-    await setExerciseFavorite(db, exercise.id, !exercise.isFavorite);
-    await refresh();
-  }, [db, refresh]);
+  const resetFilters = () => setFilters({});
 
   const listHeader = (
     <View style={styles.headerContent}>
@@ -77,7 +84,10 @@ export default function LibraryScreen() {
       <View style={styles.sectionHeading}>
         <Text style={styles.sectionTitle}>Egzersizler</Text>
         <Pressable
-          onPress={() => setFavoritesOnly((current) => !current)}
+          accessibilityRole="button"
+          accessibilityLabel="Favoriler"
+          accessibilityState={{ selected: favoritesOnly }}
+          onPress={() => update({ favoritesOnly: !favoritesOnly })}
           style={[styles.favoriteFilter, favoritesOnly && styles.favoriteFilterActive]}
         >
           <Text style={[styles.favoriteFilterText, favoritesOnly && styles.favoriteFilterTextActive]}>
@@ -90,7 +100,7 @@ export default function LibraryScreen() {
         <Text style={styles.searchIcon}>⌕</Text>
         <TextInput
           value={search}
-          onChangeText={setSearch}
+          onChangeText={value => update({ search: value })}
           placeholder="Hareket ara"
           placeholderTextColor={colors.muted}
           style={styles.searchInput}
@@ -98,7 +108,7 @@ export default function LibraryScreen() {
           accessibilityLabel="Egzersiz ara"
         />
         {search.length > 0 ? (
-          <Pressable onPress={() => setSearch('')} accessibilityLabel="Aramayı temizle">
+          <Pressable accessibilityRole="button" hitSlop={10} onPress={() => update({ search: '' })} accessibilityLabel="Aramayı temizle">
             <Text style={styles.clearSearch}>×</Text>
           </Pressable>
         ) : null}
@@ -106,32 +116,42 @@ export default function LibraryScreen() {
 
       <Text style={styles.filterLabel}>KAS GRUBU</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        <FilterChip label="Tümü" selected={selectedMuscle === null} onPress={() => setSelectedMuscle(null)} />
+        <FilterChip label="Tümü" selected={selectedMuscle === null} onPress={() => update({ muscle: null })} />
         {visibleMuscles.map((muscle) => (
           <FilterChip
             key={muscle}
             label={muscleLabel(muscle)}
             selected={selectedMuscle === muscle}
-            onPress={() => setSelectedMuscle((current) => current === muscle ? null : muscle)}
+            onPress={() => update({ muscle: selectedMuscle === muscle ? null : muscle })}
           />
         ))}
       </ScrollView>
       <Text style={[styles.filterLabel, styles.equipmentLabel]}>EKİPMAN</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        <FilterChip label="Tümü" selected={selectedEquipment === null} onPress={() => setSelectedEquipment(null)} />
-        {options.equipment.map((equipment) => (
+        <FilterChip label="Tümü" selected={selectedEquipment === null} onPress={() => update({ equipment: null })} />
+        {equipmentFilters.map((equipment) => (
           <FilterChip
             key={equipment}
-            label={equipmentLabel(equipment)}
+            label={filterLabel(equipment)}
             selected={selectedEquipment === equipment}
-            onPress={() => setSelectedEquipment((current) => current === equipment ? null : equipment)}
+            onPress={() => update({ equipment: selectedEquipment === equipment ? null : equipment })}
           />
         ))}
       </ScrollView>
       <View style={styles.resultsHeading}>
-        <Text style={styles.resultsTitle}>{favoritesOnly ? 'Kaydedilenler' : 'Tüm hareketler'}</Text>
-        <Text style={styles.resultsCount}>{exercises.length} sonuç</Text>
+        <Text style={styles.resultsTitle}>{favoritesOnly ? 'Kaydedilenler' : filtered ? 'Sonuçlar' : 'Tüm hareketler'}</Text>
+        <Text accessibilityLiveRegion="polite" style={styles.resultsCount}>{loading ? 'Aranıyor…' : exercises.length + ' sonuç'}</Text>
       </View>
+      {error ? (
+        <Pressable accessibilityRole="button" onPress={() => setFilters(previous => ({ ...previous }))}>
+          <Text accessibilityRole="alert" style={styles.reset}>{error} Yeniden yükle</Text>
+        </Pressable>
+      ) : null}
+      {filtered ? (
+        <Pressable accessibilityRole="button" onPress={resetFilters}>
+          <Text style={styles.reset}>Aramayı ve filtreleri temizle</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 
@@ -142,7 +162,8 @@ export default function LibraryScreen() {
         keyExtractor={(exercise) => exercise.id}
         renderItem={({ item }) => <ExerciseCard exercise={item} onToggleFavorite={toggleFavorite} />}
         ListHeaderComponent={listHeader}
-        ListEmptyComponent={
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={error ? undefined :
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>{loading ? 'Kütüphane yükleniyor…' : 'Hareket bulunamadı'}</Text>
             {!loading ? <Text style={styles.emptyText}>Aramayı veya filtreleri değiştirmeyi dene.</Text> : null}
@@ -165,7 +186,7 @@ type FilterChipProps = {
 
 function FilterChip({ label, selected, onPress }: FilterChipProps) {
   return (
-    <Pressable onPress={onPress} style={[styles.chip, selected && styles.chipSelected]}>
+    <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[styles.chip, selected && styles.chipSelected]}>
       <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
     </Pressable>
   );
@@ -177,7 +198,7 @@ const styles = StyleSheet.create({
   headerContent: { paddingBottom: 8 },
   topline: { alignItems: 'center', flexDirection: 'row', gap: 9, paddingBottom: 18, paddingTop: 8 },
   brandMark: { alignItems: 'center', backgroundColor: colors.accent, borderRadius: 10, height: 30, justifyContent: 'center', width: 30 },
-  brandMarkText: { color: colors.ink, fontSize: 18, fontWeight: '900' },
+  brandMarkText: { color: colors.background, fontSize: 18, fontWeight: '900' },
   brand: { color: colors.ink, fontSize: 13, fontWeight: '900', letterSpacing: 2 },
   offline: { backgroundColor: colors.soft, borderRadius: radius.pill, color: colors.muted, fontSize: 9, fontWeight: '800', letterSpacing: 1, marginLeft: 'auto', overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 6 },
   hero: { backgroundColor: colors.dark, borderRadius: 28, marginBottom: 24, overflow: 'hidden', padding: 22 },
@@ -195,7 +216,7 @@ const styles = StyleSheet.create({
   favoriteFilter: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, paddingHorizontal: 13, paddingVertical: 8 },
   favoriteFilterActive: { backgroundColor: colors.ink, borderColor: colors.ink },
   favoriteFilterText: { color: colors.ink, fontSize: 12, fontWeight: '700' },
-  favoriteFilterTextActive: { color: '#FFFFFF' },
+  favoriteFilterTextActive: { color: colors.background },
   searchBox: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.control, borderWidth: 1, flexDirection: 'row', height: 54, marginBottom: 18, paddingHorizontal: 14 },
   searchIcon: { color: colors.muted, fontSize: 26, marginRight: 9 },
   searchInput: { color: colors.ink, flex: 1, fontSize: 14, height: '100%' },
@@ -206,7 +227,8 @@ const styles = StyleSheet.create({
   chip: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, paddingHorizontal: 13, paddingVertical: 9 },
   chipSelected: { backgroundColor: colors.accent, borderColor: colors.accent },
   chipText: { color: colors.ink, fontSize: 11, fontWeight: '700' },
-  chipTextSelected: { color: colors.ink, fontWeight: '900' },
+  chipTextSelected: { color: colors.background, fontWeight: '900' },
+  reset: { color: colors.accent, fontWeight: '700', fontSize: 14, paddingVertical: 14 },
   resultsHeading: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10, marginTop: 22 },
   resultsTitle: { color: colors.ink, fontSize: 16, fontWeight: '800' },
   resultsCount: { color: colors.muted, fontSize: 11 },

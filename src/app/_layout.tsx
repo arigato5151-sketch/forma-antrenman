@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { SQLiteProvider } from 'expo-sqlite';
+import { SQLiteProvider } from '@/db/provider';
 import { Suspense } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -18,6 +18,7 @@ export default function RootLayout() {
         <StatusBar style="dark" />
         <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="planner" options={{ headerShown: false }} />
           <Stack.Screen name="exercise/[id]" options={{ headerShown: false }} />
         </Stack>
       </SQLiteProvider>

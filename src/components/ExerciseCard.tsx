@@ -2,8 +2,9 @@ import { Link } from 'expo-router';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { exerciseImages } from '@/data/exerciseImages';
+import { englishExerciseName, localizeExercise } from '@/data/localization';
 import type { Exercise } from '@/data/types';
-import { equipmentLabel, muscleLabel } from '@/data/labels';
+import { equipmentSummary, muscleLabel } from '@/data/labels';
 import { colors, radius } from '@/theme';
 
 type Props = {
@@ -12,48 +13,52 @@ type Props = {
 };
 
 export function ExerciseCard({ exercise, onToggleFavorite }: Props) {
+  const displayExercise = localizeExercise(exercise);
+  const englishName = englishExerciseName(exercise);
   const image = exerciseImages[exercise.id];
-  const equipment = exercise.equipment.length
-    ? exercise.equipment.map(equipmentLabel).join(' · ')
-    : 'Vücut ağırlığı';
-  const muscle = exercise.primaryMuscles[0]
-    ? muscleLabel(exercise.primaryMuscles[0])
-    : 'Tüm vücut';
+  const equipment = equipmentSummary(exercise);
+  const muscle = exercise.primaryMuscles.map(muscleLabel).join(' · ');
 
   return (
-    <Link href={{ pathname: '/exercise/[id]', params: { id: exercise.id } }} asChild>
-      <Pressable style={styles.card} accessibilityRole="button">
-        <Image source={image.start} style={styles.image} resizeMode="cover" />
-        <View style={styles.content}>
-          <View style={styles.categoryRow}>
-            <Text style={styles.muscle}>{muscle.toLocaleUpperCase('tr-TR')}</Text>
-            <Pressable
-              onPress={(event) => {
-                event.stopPropagation();
-                onToggleFavorite(exercise);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={exercise.isFavorite ? 'Favorilerden çıkar' : 'Favorilere ekle'}
-              hitSlop={10}
-            >
-              <Text style={[styles.star, exercise.isFavorite && styles.starActive]}>
-                {exercise.isFavorite ? '★' : '☆'}
-              </Text>
-            </Pressable>
+    <View style={styles.wrapper}>
+      <Link href={{ pathname: '/exercise/[id]', params: { id: exercise.id } }} asChild>
+        <Pressable style={styles.card} accessibilityRole="button">
+          <Image source={image.start} style={styles.image} resizeMode="cover" />
+          <View style={styles.content}>
+            <View style={styles.categoryRow}>
+              <Text style={[styles.muscle, { flexShrink: 1 }]}>{muscle.toLocaleUpperCase('tr-TR')}</Text>
+            </View>
+            <Text style={styles.name} numberOfLines={2}>{displayExercise.name}</Text>
+            {englishName ? <Text style={styles.englishName} numberOfLines={1}>{englishName}</Text> : null}
+            <Text style={styles.equipment}>{equipment}</Text>
+            <View style={styles.poseTag}>
+              <View style={styles.poseDot} />
+              <Text style={styles.poseText}>{image.video ? 'Hareket videosu' : '2 poz animasyonu'}</Text>
+            </View>
           </View>
-          <Text style={styles.name} numberOfLines={2}>{exercise.name}</Text>
-          <Text style={styles.equipment} numberOfLines={1}>{equipment}</Text>
-          <View style={styles.poseTag}>
-            <View style={styles.poseDot} />
-            <Text style={styles.poseText}>2 poz animasyonu</Text>
-          </View>
-        </View>
+        </Pressable>
+      </Link>
+      <Pressable
+        style={styles.favorite}
+        onPress={() => onToggleFavorite(exercise)}
+        accessibilityRole="button"
+        accessibilityState={{ selected: exercise.isFavorite }}
+        accessibilityLabel={displayExercise.name + (exercise.isFavorite ? ' favorilerden çıkar' : ' favorilere ekle')}
+      >
+        <Text style={[styles.star, exercise.isFavorite && styles.starActive]}>
+          {exercise.isFavorite ? '★' : '☆'}
+        </Text>
       </Pressable>
-    </Link>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  wrapper: { marginBottom: 12 },
+  favorite: {
+    position: 'absolute', right: 4, top: 4, width: 46, height: 46,
+    alignItems: 'center', justifyContent: 'center',
+  },
   card: {
     alignItems: 'center',
     backgroundColor: colors.surface,
@@ -62,7 +67,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     flexDirection: 'row',
     gap: 16,
-    marginBottom: 12,
     minHeight: 154,
     overflow: 'hidden',
     padding: 12,
@@ -80,6 +84,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   categoryRow: {
+    paddingRight: 36, minHeight: 26,
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -104,6 +109,13 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     lineHeight: 22,
     marginTop: 4,
+  },
+  englishName: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 16,
+    marginTop: 2,
   },
   equipment: {
     color: colors.muted,

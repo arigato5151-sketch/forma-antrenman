@@ -1,0 +1,736 @@
+{
+  "arnold-press": [
+    "dumbbell"
+  ],
+  "band-pull-apart": [
+    "resistance_band"
+  ],
+  "band-shoulder-external-rotation": [
+    "resistance_band"
+  ],
+  "banded-clamshell": [
+    "mini_loop"
+  ],
+  "banded-fire-hydrant": [
+    "mini_loop"
+  ],
+  "banded-lateral-walk": [
+    "ankle_loop"
+  ],
+  "banded-overhead-press": [
+    "resistance_band"
+  ],
+  "banded-pallof-press": [
+    "resistance_band"
+  ],
+  "banded-seated-hip-abduction": [
+    "flat_bench",
+    "mini_loop"
+  ],
+  "banded-standing-hip-abduction": [
+    "ankle_loop"
+  ],
+  "banded-standing-hip-adduction": [
+    "loop_band",
+    "low_anchor"
+  ],
+  "barbell-calf-raise": [
+    "barbell",
+    "step",
+    "rack"
+  ],
+  "barbell-curl": [
+    "barbell"
+  ],
+  "barbell-front-raise": [
+    "barbell"
+  ],
+  "barbell-overhead-extension": [
+    "barbell"
+  ],
+  "ohp": [
+    "barbell",
+    "rack"
+  ],
+  "barbell-preacher-curl": [
+    "barbell",
+    "preacher"
+  ],
+  "barbell-rear-delt-row": [
+    "barbell"
+  ],
+  "shrug": [
+    "barbell"
+  ],
+  "upright-row": [
+    "barbell"
+  ],
+  "barbell-wrist-curl": [
+    "barbell",
+    "flat_bench"
+  ],
+  "behind-the-back-barbell-shrug": [
+    "barbell"
+  ],
+  "bench-dips": [
+    "flat_bench"
+  ],
+  "wrist-curl": [
+    "dumbbell",
+    "flat_bench"
+  ],
+  "bird-dog": [],
+  "bodyweight-calf-raise": [],
+  "bodyweight-good-morning": [],
+  "bodyweight-lateral-raise": [],
+  "bodyweight-overhead-press": [],
+  "cable-curl": [
+    "cable",
+    "short_bar"
+  ],
+  "cable-external-rotation": [
+    "cable",
+    "single_handle"
+  ],
+  "face-pull": [
+    "cable",
+    "rope"
+  ],
+  "cable-front-raise": [
+    "cable",
+    "single_handle"
+  ],
+  "cable-hammer-curl": [
+    "cable",
+    "rope"
+  ],
+  "cable-lateral-raise": [
+    "cable",
+    "single_handle"
+  ],
+  "cable-overhead-tricep-extension": [
+    "cable",
+    "rope"
+  ],
+  "cable-pallof-press": [
+    "cable",
+    "single_handle"
+  ],
+  "cable-reverse-fly": [
+    "twin_cable"
+  ],
+  "cable-tricep-kickback": [
+    "cable",
+    "single_handle"
+  ],
+  "tricep-pushdown": [
+    "cable",
+    "short_bar"
+  ],
+  "cable-upright-row": [
+    "cable",
+    "short_bar"
+  ],
+  "cable-wrist-curl": [
+    "cable",
+    "short_bar",
+    "flat_bench"
+  ],
+  "cheat-curl": [
+    "barbell"
+  ],
+  "chest-supported-dumbbell-shrug": [
+    "dumbbell",
+    "incline"
+  ],
+  "clamshells": [],
+  "close-grip-barbell-curl": [
+    "barbell"
+  ],
+  "close-grip-bench-press": [
+    "barbell",
+    "flat_bench",
+    "rack"
+  ],
+  "close-grip-db-bench-press": [
+    "dumbbell",
+    "flat_bench"
+  ],
+  "close-grip-ez-bar-curl": [
+    "ez_bar"
+  ],
+  "close-grip-incline-bench": [
+    "barbell",
+    "incline",
+    "rack"
+  ],
+  "concentration-curl": [
+    "dumbbell",
+    "flat_bench"
+  ],
+  "cross-body-hammer-curl": [
+    "dumbbell"
+  ],
+  "cross-body-crunch": [],
+  "double-kettlebell-bicep-curl": [
+    "kettlebell",
+    "second_kb"
+  ],
+  "double-kettlebell-clean-and-press": [
+    "kettlebell",
+    "second_kb"
+  ],
+  "double-kettlebell-overhead-press": [
+    "kettlebell",
+    "second_kb"
+  ],
+  "double-kettlebell-push-press": [
+    "kettlebell",
+    "second_kb"
+  ],
+  "double-kettlebell-rear-delt-row": [
+    "kettlebell",
+    "second_kb"
+  ],
+  "downward-dog-to-upward-dog": [],
+  "drag-curl": [
+    "barbell"
+  ],
+  "bicep-curl": [
+    "dumbbell"
+  ],
+  "dumbbell-calf-raise": [
+    "dumbbell"
+  ],
+  "dumbbell-curl-and-press": [
+    "dumbbell"
+  ],
+  "dumbbell-face-pull": [
+    "dumbbell"
+  ],
+  "dumbbell-front-raise": [
+    "dumbbell"
+  ],
+  "hammer-curl": [
+    "dumbbell"
+  ],
+  "lateral-raise": [
+    "dumbbell"
+  ],
+  "db-preacher-curl": [
+    "dumbbell",
+    "preacher"
+  ],
+  "dumbbell-push-press": [
+    "dumbbell"
+  ],
+  "db-reverse-curl": [
+    "dumbbell"
+  ],
+  "dumbbell-reverse-fly": [
+    "dumbbell"
+  ],
+  "db-reverse-wrist-curl": [
+    "dumbbell",
+    "flat_bench"
+  ],
+  "db-shrug": [
+    "dumbbell"
+  ],
+  "dumbbell-side-bend": [
+    "dumbbell"
+  ],
+  "db-skull-crusher": [
+    "dumbbell",
+    "flat_bench"
+  ],
+  "dumbbell-upright-row": [
+    "dumbbell"
+  ],
+  "dumbbell-windmill": [
+    "dumbbell"
+  ],
+  "dumbbell-wrist-curl": [
+    "dumbbell",
+    "flat_bench"
+  ],
+  "ez-bar-curl": [
+    "ez_bar"
+  ],
+  "ez-bar-front-raise": [
+    "ez_bar"
+  ],
+  "ez-bar-lying-tricep-extension": [
+    "ez_bar",
+    "flat_bench"
+  ],
+  "ez-bar-overhead-extension": [
+    "ez_bar"
+  ],
+  "ez-bar-reverse-curl": [
+    "ez_bar"
+  ],
+  "ez-bar-shrug": [
+    "ez_bar"
+  ],
+  "ez-bar-upright-row": [
+    "ez_bar"
+  ],
+  "ez-bar-wrist-curl": [
+    "ez_bar",
+    "flat_bench"
+  ],
+  "fire-hydrant": [],
+  "hack-squat-calf-raise": [
+    "hack_squat"
+  ],
+  "hip-adduction": [
+    "hip_adduction_machine"
+  ],
+  "incline-db-curl": [
+    "dumbbell",
+    "incline"
+  ],
+  "incline-hammer-curl": [
+    "dumbbell",
+    "incline"
+  ],
+  "kettlebell-close-grip-floor-press": [
+    "kettlebell"
+  ],
+  "kettlebell-concentration-curl": [
+    "kettlebell",
+    "flat_bench"
+  ],
+  "kettlebell-curl": [
+    "kettlebell"
+  ],
+  "kettlebell-halo": [
+    "kettlebell"
+  ],
+  "kettlebell-overhead-tricep-extension": [
+    "kettlebell"
+  ],
+  "kettlebell-reverse-wrist-curl": [
+    "kettlebell",
+    "flat_bench"
+  ],
+  "kettlebell-russian-twist": [
+    "kettlebell"
+  ],
+  "kettlebell-shrug": [
+    "kettlebell",
+    "second_kb"
+  ],
+  "kettlebell-sumo-high-pull": [
+    "kettlebell"
+  ],
+  "kettlebell-tibialis-raise": [
+    "kettlebell",
+    "flat_bench"
+  ],
+  "kettlebell-windmills": [
+    "kettlebell"
+  ],
+  "kettlebell-wrist-curl": [
+    "kettlebell",
+    "second_kb",
+    "flat_bench"
+  ],
+  "leg-curl": [
+    "prone_curl"
+  ],
+  "machine-back-extension": [
+    "back_extension_machine"
+  ],
+  "machine-bicep-curl": [
+    "bicep_curl_machine"
+  ],
+  "machine-calf-raise": [
+    "standing_calf_raise_machine"
+  ],
+  "hip-abduction": [
+    "hip_abduction_machine"
+  ],
+  "machine-preacher-curl": [
+    "preacher_curl_machine"
+  ],
+  "machine-reverse-fly": [
+    "reverse_fly_machine"
+  ],
+  "machine-shoulder-press": [
+    "shoulder_press_machine"
+  ],
+  "machine-triceps-extension": [
+    "tricep_extension_machine"
+  ],
+  "nordic-hamstring-curl": [
+    "nordic"
+  ],
+  "one-arm-dumbbell-preacher-curl": [
+    "dumbbell",
+    "preacher"
+  ],
+  "one-arm-dumbbell-shoulder-press": [
+    "dumbbell"
+  ],
+  "one-arm-kettlebell-bicep-curl": [
+    "kettlebell"
+  ],
+  "one-arm-kettlebell-push-press": [
+    "kettlebell"
+  ],
+  "one-arm-kettlebell-shoulder-press": [
+    "kettlebell"
+  ],
+  "one-arm-dumbbell-push-press": [
+    "dumbbell"
+  ],
+  "one-arm-kettlebell-bottoms-up-press": [
+    "kettlebell"
+  ],
+  "one-arm-kettlebell-tricep-kickback": [
+    "kettlebell"
+  ],
+  "overhead-tricep-extension": [
+    "dumbbell"
+  ],
+  "paused-ohp": [
+    "barbell",
+    "rack"
+  ],
+  "pike-push-ups": [],
+  "pilates-kneeling-side-kick": [],
+  "plate-loaded-donkey-calf-raise": [
+    "donkey_calf_raise_machine"
+  ],
+  "plate-loaded-lateral-raise": [
+    "plate_loaded_lateral_raise_machine"
+  ],
+  "plate-loaded-seated-dip-machine": [
+    "plate_loaded_dip_machine"
+  ],
+  "plate-loaded-shrug": [
+    "shrug_machine"
+  ],
+  "preacher-curl": [
+    "ez_bar",
+    "preacher"
+  ],
+  "preacher-hammer-curl": [
+    "dumbbell",
+    "preacher"
+  ],
+  "push-press": [
+    "barbell",
+    "rack"
+  ],
+  "rear-delt-fly": [
+    "dumbbell"
+  ],
+  "reverse-curl": [
+    "barbell"
+  ],
+  "reverse-plank-dips": [],
+  "ring-face-pull": [
+    "rings"
+  ],
+  "seated-barbell-overhead-press": [
+    "barbell",
+    "upright",
+    "rack"
+  ],
+  "seated-calf-raise": [
+    "seated_calf_raise_machine"
+  ],
+  "seated-dip-machine": [
+    "stack_dip"
+  ],
+  "seated-dumbbell-curl": [
+    "dumbbell",
+    "flat_bench"
+  ],
+  "seated-dumbbell-lateral-raise": [
+    "dumbbell",
+    "flat_bench"
+  ],
+  "seated-db-press": [
+    "dumbbell",
+    "upright"
+  ],
+  "seated-dumbbell-tricep-extension": [
+    "dumbbell",
+    "flat_bench"
+  ],
+  "seated-leg-curl": [
+    "sitting_curl"
+  ],
+  "seated-smith-machine-shoulder-press": [
+    "smith_machine",
+    "upright"
+  ],
+  "side-lying-hip-adduction": [],
+  "side-plank-leg-lift": [],
+  "side-lying-hip-abduction": [],
+  "single-arm-tricep-pushdown": [
+    "cable",
+    "single_handle"
+  ],
+  "single-leg-lying-leg-curl": [
+    "prone_curl"
+  ],
+  "single-arm-dumbbell-overhead-tricep-extension": [
+    "dumbbell"
+  ],
+  "single-arm-hammer-curl": [
+    "dumbbell"
+  ],
+  "single-arm-machine-shoulder-press": [
+    "independent_press"
+  ],
+  "single-arm-plate-loaded-lateral-raise": [
+    "independent_raise"
+  ],
+  "skull-crusher": [
+    "barbell",
+    "flat_bench"
+  ],
+  "smith-machine-calf-raise": [
+    "smith_machine",
+    "step"
+  ],
+  "smith-machine-good-morning": [
+    "smith_machine"
+  ],
+  "smith-machine-rdl": [
+    "smith_machine"
+  ],
+  "smith-machine-shoulder-press": [
+    "smith_machine"
+  ],
+  "smith-machine-shrug": [
+    "smith_machine"
+  ],
+  "smith-machine-upright-row": [
+    "smith_machine"
+  ],
+  "ball-leg-curl": [
+    "stability_ball"
+  ],
+  "straight-bar-cable-front-raise": [
+    "cable",
+    "short_bar"
+  ],
+  "trx-bicep-curl": [
+    "suspension_trainer"
+  ],
+  "trx-face-pull": [
+    "suspension_trainer"
+  ],
+  "trx-hamstring-curl": [
+    "foot_straps"
+  ],
+  "trx-tricep-extension": [
+    "suspension_trainer"
+  ],
+  "trx-y-fly": [
+    "suspension_trainer"
+  ],
+  "v-bar-tricep-pushdown": [
+    "cable",
+    "v_bar"
+  ],
+  "wide-stance-leg-press": [
+    "leg_press"
+  ],
+  "wrist-roller": [
+    "wrist_roller"
+  ],
+  "zottman-curl": [
+    "dumbbell"
+  ],
+  "back-extension": [
+    "hyper"
+  ],
+  "banded-standing-curl": [
+    "ankle_loop"
+  ],
+  "behind-the-neck-press": [
+    "barbell",
+    "rack"
+  ],
+  "bent-knee-copenhagen-raises": [
+    "flat_bench"
+  ],
+  "close-grip-ez-bar-bench-press": [
+    "ez_bar",
+    "flat_bench"
+  ],
+  "copenhagen-plank-raises": [
+    "flat_bench"
+  ],
+  "crab-dips": [],
+  "donkey-calf-raise": [
+    "calf_support",
+    "step"
+  ],
+  "dumbbell-shoulder-press": [
+    "dumbbell"
+  ],
+  "dumbbell-tricep-extension": [
+    "dumbbell"
+  ],
+  "tricep-kickback": [
+    "dumbbell"
+  ],
+  "ez-bar-spider-curl": [
+    "ez_bar",
+    "incline"
+  ],
+  "handstand-push-ups": [
+    "wall"
+  ],
+  "inchworm": [],
+  "jefferson-curl": [
+    "dumbbell",
+    "step"
+  ],
+  "kettlebell-hammer-curl": [
+    "kettlebell",
+    "second_kb"
+  ],
+  "kettlebell-skull-crusher": [
+    "kettlebell",
+    "flat_bench"
+  ],
+  "lying-tricep-extension": [
+    "dumbbell",
+    "flat_bench"
+  ],
+  "medicine-ball-side-throw": [
+    "medicine_ball",
+    "throw_wall"
+  ],
+  "pilates-side-bend": [],
+  "side-lying-lateral-raise": [
+    "dumbbell"
+  ],
+  "single-leg-calf-raise": [
+    "step"
+  ],
+  "spider-curl": [
+    "dumbbell",
+    "incline"
+  ],
+  "standing-calf-raise": [
+    "standing_calf_raise_machine"
+  ],
+  "standing-hip-abduction": [],
+  "strict-curl": [
+    "dumbbell"
+  ],
+  "90-90-switch": [],
+  "battle-rope-double-slam": [
+    "battle_rope",
+    "rope_anchor"
+  ],
+  "box-jump": [
+    "plyo_box"
+  ],
+  "clean": [
+    "barbell",
+    "lifting_floor"
+  ],
+  "clean-and-jerk": [
+    "barbell",
+    "lifting_floor"
+  ],
+  "double-kettlebell-dead-clean": [
+    "kettlebell",
+    "second_kb"
+  ],
+  "double-kettlebell-dead-split-snatch": [
+    "kettlebell",
+    "second_kb"
+  ],
+  "double-kettlebell-split-jerk": [
+    "kettlebell",
+    "second_kb"
+  ],
+  "double-kettlebell-swing-snatch": [
+    "kettlebell",
+    "second_kb"
+  ],
+  "downward-dog-pedal": [],
+  "downward-dog-to-low-lunge": [],
+  "dumbbell-clean-and-press": [
+    "dumbbell"
+  ],
+  "dumbbell-snatch": [
+    "dumbbell"
+  ],
+  "leg-swing-front-to-back": [
+    "balance_rail"
+  ],
+  "half-kneeling-hip-flexor-rock": [],
+  "hang-clean": [
+    "barbell",
+    "lifting_floor"
+  ],
+  "hang-power-clean": [
+    "barbell",
+    "lifting_floor"
+  ],
+  "hang-snatch": [
+    "barbell",
+    "lifting_floor"
+  ],
+  "jump-squat": [],
+  "jumping-jacks": [],
+  "kettlebell-swing-clean": [
+    "kettlebell"
+  ],
+  "lateral-leg-swing": [
+    "balance_rail"
+  ],
+  "low-lunge-to-half-split": [],
+  "mountain-climbers": [],
+  "muscle-snatch": [
+    "barbell",
+    "lifting_floor"
+  ],
+  "pilates-roll-down": [],
+  "pilates-saw": [],
+  "pilates-spine-stretch-forward": [],
+  "pilates-spine-twist": [],
+  "plate-pinch": [
+    "plate_pair",
+    "second_pair"
+  ],
+  "plyo-lunge": [],
+  "plyo-push-up": [],
+  "push-jerk": [
+    "barbell",
+    "lifting_floor",
+    "rack"
+  ],
+  "rowing-machine": [
+    "rower"
+  ],
+  "ski-erg": [
+    "ski_erg"
+  ],
+  "snatch": [
+    "barbell",
+    "lifting_floor"
+  ],
+  "split-jerk": [
+    "barbell",
+    "lifting_floor",
+    "rack"
+  ],
+  "standing-forward-fold-to-half-lift": [],
+  "standing-side-bend-flow": [],
+  "thread-the-needle-flow": [],
+  "worlds-greatest-stretch": []
+}

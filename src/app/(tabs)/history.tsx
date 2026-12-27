@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { WeeklyProgress } from '@/components/ProgressCards';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { Link, useFocusEffect } from 'expo-router';
+import { useSQLiteContext } from '@/db/provider';
 
+import { englishExerciseName } from '@/data/localization';
 import { getExerciseProgress, getProgressExercises, getWorkoutHistory, type ExerciseProgressPoint, type ProgressExerciseOption, type WorkoutHistoryItem } from '@/db/database';
 import { colors, radius } from '@/theme';
 
@@ -30,23 +32,27 @@ export default function HistoryScreen() {
   }, [db]);
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!selectedExercise) return;
     let active = true;
     void getExerciseProgress(db, selectedExercise).then((rows) => { if (active) setPoints(rows); });
     return () => { active = false; };
-  }, [db, selectedExercise]);
+  }, [db, selectedExercise]));
 
   const calendarDays = useMemo(() => {
     const offset = (month.getDay() + 6) % 7;
     const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
     return [...Array<null>(offset).fill(null), ...Array.from({ length: count }, (_, index) => index + 1)];
   }, [month]);
-  const activityDates = useMemo(() => new Set(history.map((session) => dateKeyFromIso(session.startedAt))), [history]);
+  const recorded = history.filter(session => session.setCount > 0);
+  const activityDates = new Set(recorded.map((session) => dateKeyFromIso(session.startedAt)));
   const selectedSessions = useMemo(() => history.filter((session) => dateKeyFromIso(session.startedAt) === selectedDate), [history, selectedDate]);
+  const timedChart = points.some(point => point.seconds > 0);
+  const peakSeconds = Math.max(1, ...points.map(point => point.seconds));
   const maxWeight = Math.max(...points.map((point) => point.maxWeight), 0);
   const selectedOption = exerciseOptions.find((option) => option.id === selectedExercise);
-  const totalDays = new Set(history.map((session) => dateKeyFromIso(session.startedAt))).size;
+  const selectedEnglishName = selectedOption ? englishExerciseName(selectedOption) : null;
+  const totalDays = activityDates.size;
 
   const changeMonth = (delta: number) => {
     const next = new Date(month.getFullYear(), month.getMonth() + delta, 1);
@@ -62,7 +68,7 @@ export default function HistoryScreen() {
         <Text style={styles.subtitle}>Antrenman günlerini ve hareket kayıtlarını burada gör.</Text>
 
         <View style={styles.summaryRow}>
-          <View style={styles.summaryCard}><Text style={styles.summaryNumber}>{history.length}</Text><Text style={styles.summaryCaption}>kaydedilen antrenman</Text></View>
+          <View style={styles.summaryCard}><Text style={styles.summaryNumber}>{recorded.length}</Text><Text style={styles.summaryCaption}>kaydedilen antrenman</Text></View>
           <View style={styles.summaryCard}><Text style={styles.summaryNumber}>{totalDays}</Text><Text style={styles.summaryCaption}>aktif gün</Text></View>
         </View>
 
@@ -81,7 +87,9 @@ export default function HistoryScreen() {
               const key = dateKey(new Date(month.getFullYear(), month.getMonth(), day));
               const active = key === selectedDate;
               const hasWorkout = activityDates.has(key);
-              return <Pressable key={key} onPress={() => setSelectedDate(key)} style={[styles.dateCell, styles.dateButton, active && styles.dateSelected]}>
+              return <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: active }}
+                accessibilityLabel={new Date(month.getFullYear(), month.getMonth(), day).toLocaleDateString('tr-TR', { dateStyle: 'long' }) + (hasWorkout ? ', antrenman var' : '')}
+                onPress={() => setSelectedDate(key)} style={[styles.dateCell, styles.dateButton, active && styles.dateSelected]}>
                 <Text style={[styles.dateText, active && styles.dateTextSelected]}>{day}</Text>
                 {hasWorkout ? <View style={[styles.activityDot, active && styles.activityDotSelected]} /> : <View style={styles.activityDotPlaceholder} />}
               </Pressable>;
@@ -94,36 +102,56 @@ export default function HistoryScreen() {
           <Text style={styles.sectionTitle}>{new Date(`${selectedDate}T12:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}</Text>
           {selectedSessions.length === 0 ? <Text style={styles.empty}>Bu gün için kayıtlı antrenman yok.</Text> : selectedSessions.map((session) => (
             <View key={session.id} style={styles.sessionCard}>
-              <View style={styles.sessionHeader}><View style={styles.sessionMark}><Text style={styles.sessionMarkText}>✓</Text></View><View style={styles.sessionCopy}><Text style={styles.sessionName}>{session.dayName}</Text><Text style={styles.sessionProgram}>{session.programName}</Text></View><Text style={styles.sessionTime}>{new Date(session.startedAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</Text></View>
-              <View style={styles.sessionStats}><Text style={styles.sessionStat}>{session.movementCount} hareket</Text><Text style={styles.statDivider}>·</Text><Text style={styles.sessionStat}>{session.setCount} set</Text><Text style={styles.statDivider}>·</Text><Text style={styles.sessionStat}>{session.completedAt ? 'Tamamlandı' : 'Kısmi kayıt'}</Text></View>
+              <View style={styles.sessionHeader}><View style={styles.sessionMark}><Text style={styles.sessionMarkText}>{session.completedAt ? '✓' : '…'}</Text></View><View style={styles.sessionCopy}><Text style={styles.sessionName}>{session.dayName}</Text><Text style={styles.sessionProgram}>{session.programName}</Text></View><Text style={styles.sessionTime}>{new Date(session.startedAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</Text></View>
+              <View style={styles.sessionStats}><Text style={styles.sessionStat}>{session.movementCount} hareket</Text><Text style={styles.statDivider}>·</Text><Text style={styles.sessionStat}>{session.setCount} set</Text><Text style={styles.statDivider}>·</Text><Text style={styles.sessionStat}>{session.completedAt ? 'Tamamlandı' : session.setCount ? 'Kısmi kayıt' : 'Taslak'}</Text></View>
+              {session.setCount ? (
+                <Text style={styles.breakdown}>{session.setCount - session.warmups - session.drops} normal · {session.warmups} ısınma · {session.drops} drop{session.seconds ? ' · ' + session.seconds + ' sn' : ''}{session.extras ? ` · ${session.extras} ek set dahil` : ''}</Text>
+              ) : null}
+              {!session.completedAt ? (
+                <Link href={{ pathname: '/workout/[id]', params: { id: session.id } }} style={styles.resume}>
+                  Antrenmana devam et
+                </Link>
+              ) : null}
             </View>
           ))}
         </View>
 
+        <WeeklyProgress key={selectedDate} selected={selectedDate} />
+
         <View style={styles.progressCard}>
           <Text style={styles.sectionTitle}>Hareket bazlı ilerleme</Text>
-          <Text style={styles.chartSubtitle}>Antrenman başına en yüksek kayıtlı ağırlık</Text>
+          <Text style={styles.chartSubtitle}>Antrenman başına en yüksek kayıtlı ağırlık · Isınmalar hariç</Text>
           {exerciseOptions.length === 0 ? (
-            <View style={styles.chartEmpty}><Text style={styles.chartEmptyTitle}>Henüz ilerleme verisi yok</Text><Text style={styles.chartEmptyText}>Programından bir antrenman başlatıp setleri kaydettiğinde hareket grafiğin burada oluşur.</Text></View>
+            <View style={styles.chartEmpty}><Text style={styles.chartEmptyTitle}>Henüz ilerleme verisi yok</Text><Text style={styles.chartEmptyText}>Normal veya drop seti içeren bir antrenmanı tamamladığında ağırlık grafiği burada oluşur.</Text></View>
           ) : (
             <>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.exerciseChips}>
-                {exerciseOptions.map((option) => <Pressable key={option.id} onPress={() => setSelectedExercise(option.id)} style={[styles.exerciseChip, selectedExercise === option.id && styles.exerciseChipSelected]}><Text numberOfLines={1} style={[styles.exerciseChipText, selectedExercise === option.id && styles.exerciseChipTextSelected]}>{option.name}</Text></Pressable>)}
+                {exerciseOptions.map((option) => {
+                  const englishName = englishExerciseName(option);
+                  const selected = selectedExercise === option.id;
+                  return (
+                    <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => setSelectedExercise(option.id)} style={[styles.exerciseChip, selected && styles.exerciseChipSelected]}>
+                      <Text numberOfLines={1} style={[styles.exerciseChipText, selected && styles.exerciseChipTextSelected]}>{option.name}</Text>
+                      {englishName ? <Text numberOfLines={1} style={[styles.exerciseChipSubtext, selected && styles.exerciseChipSubtextSelected]}>{englishName}</Text> : null}
+                    </Pressable>
+                  );
+                })}
               </ScrollView>
               <Text style={styles.chartName}>{selectedOption?.name}</Text>
+              {selectedEnglishName ? <Text style={styles.chartEnglishName}>{selectedEnglishName}</Text> : null}
               {points.length === 0 ? <Text style={styles.empty}>Bu hareket için tamamlanmış antrenman kaydı yok.</Text> : <>
-                <View style={styles.chartSummary}><Text style={styles.chartPeak}>{maxWeight > 0 ? `${maxWeight} kg` : `${points[points.length - 1].totalReps} tekrar`}</Text><Text style={styles.chartPeakCaption}>{maxWeight > 0 ? 'en yüksek ağırlık' : 'son antrenmandaki toplam tekrar'}</Text></View>
+                <View style={styles.chartSummary}><Text style={styles.chartPeak}>{timedChart ? `${peakSeconds} sn` : maxWeight > 0 ? `${maxWeight} kg` : `${points[points.length - 1].totalReps} tekrar`}</Text><Text style={styles.chartPeakCaption}>{timedChart ? 'en yüksek toplam süre' : maxWeight > 0 ? 'en yüksek ağırlık' : 'son antrenmandaki toplam tekrar'}</Text></View>
                 <View style={styles.chart}>
                   {points.map((point) => {
-                    const height = maxWeight > 0 ? Math.max(8, point.maxWeight / maxWeight * 104) : Math.max(8, point.totalReps / Math.max(...points.map((entry) => entry.totalReps), 1) * 104);
+                    const height = timedChart ? point.seconds / peakSeconds * 104 : maxWeight > 0 ? Math.max(8, point.maxWeight / maxWeight * 104) : Math.max(8, point.totalReps / Math.max(...points.map((entry) => entry.totalReps), 1) * 104);
                     return <View key={point.sessionId} style={styles.chartColumn}>
-                      <Text style={styles.barValue}>{maxWeight > 0 ? point.maxWeight : point.totalReps}</Text>
+                      <Text style={styles.barValue}>{timedChart ? point.seconds || '—' : maxWeight > 0 ? point.maxWeight : point.totalReps}</Text>
                       <View style={styles.barTrack}><View style={[styles.bar, { height }]} /></View>
                       <Text style={styles.barDate}>{new Date(point.startedAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}</Text>
                     </View>;
                   })}
                 </View>
-                <Text style={styles.chartFootnote}>{maxWeight > 0 ? 'Her sütun bir antrenmandaki en yüksek ağırlığı gösterir.' : 'Ağırlık girilmediği için sütunlar toplam tekrar sayısını gösterir.'}</Text>
+                <Text style={styles.chartFootnote}>{timedChart ? 'Sütunlar çalışma süresini saniye olarak gösterir. Çizgi, yalnızca tekrar kaydı olan antrenmanları belirtir.' : maxWeight > 0 ? 'Her sütun bir antrenmandaki en yüksek ağırlığı gösterir.' : 'Ağırlık girilmediği için sütunlar toplam tekrar sayısını gösterir.'}</Text>
               </>}
             </>
           )}
@@ -156,9 +184,9 @@ const styles = StyleSheet.create({
   dateButton: { borderRadius: 12 },
   dateSelected: { backgroundColor: colors.ink },
   dateText: { color: colors.ink, fontSize: 12, fontWeight: '700' },
-  dateTextSelected: { color: '#FFFFFF', fontWeight: '900' },
+  dateTextSelected: { color: colors.background, fontWeight: '900' },
   activityDot: { backgroundColor: colors.accentDark, borderRadius: 3, height: 5, marginTop: 2, width: 5 },
-  activityDotSelected: { backgroundColor: colors.accent },
+  activityDotSelected: { backgroundColor: colors.dark },
   activityDotPlaceholder: { height: 7 },
   legend: { alignItems: 'center', flexDirection: 'row', gap: 6, marginTop: 10 },
   legendDot: { backgroundColor: colors.accentDark, borderRadius: 3, height: 6, width: 6 },
@@ -167,13 +195,15 @@ const styles = StyleSheet.create({
   empty: { backgroundColor: colors.surface, borderRadius: radius.control, color: colors.muted, fontSize: 12, lineHeight: 19, padding: 15 },
   sessionCard: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.control, borderWidth: 1, padding: 14 },
   sessionHeader: { alignItems: 'center', flexDirection: 'row', gap: 10 },
+  resume: { color: colors.accent, paddingVertical: 13, fontWeight: '800', textAlign: 'center' },
   sessionMark: { alignItems: 'center', backgroundColor: colors.soft, borderRadius: 11, height: 38, justifyContent: 'center', width: 38 },
   sessionMarkText: { color: colors.accentDark, fontSize: 17, fontWeight: '900' },
   sessionCopy: { flex: 1, gap: 3 },
   sessionName: { color: colors.ink, fontSize: 13, fontWeight: '900' },
   sessionProgram: { color: colors.muted, fontSize: 10 },
   sessionTime: { color: colors.muted, fontSize: 10, fontWeight: '800' },
-  sessionStats: { alignItems: 'center', flexDirection: 'row', gap: 7, marginLeft: 48, marginTop: 8 },
+  breakdown: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 8 },
+  sessionStats: { flexWrap: 'wrap', alignItems: 'center', flexDirection: 'row', gap: 7, marginLeft: 48, marginTop: 8 },
   sessionStat: { color: colors.muted, fontSize: 9, fontWeight: '700' },
   statDivider: { color: colors.accentDark, fontSize: 11 },
   progressCard: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.card, borderWidth: 1, gap: 10, marginTop: 3, padding: 16 },
@@ -182,11 +212,14 @@ const styles = StyleSheet.create({
   chartEmptyTitle: { color: colors.ink, fontSize: 13, fontWeight: '900' },
   chartEmptyText: { color: colors.muted, fontSize: 11, lineHeight: 17, textAlign: 'center' },
   exerciseChips: { gap: 7, paddingVertical: 3 },
-  exerciseChip: { backgroundColor: colors.background, borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, maxWidth: 190, paddingHorizontal: 11, paddingVertical: 8 },
+  exerciseChip: { backgroundColor: colors.background, borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, maxWidth: 230, paddingHorizontal: 11, paddingVertical: 8 },
   exerciseChipSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
   exerciseChipText: { color: colors.ink, fontSize: 10, fontWeight: '800' },
-  exerciseChipTextSelected: { color: '#FFFFFF' },
+  exerciseChipTextSelected: { color: colors.background },
+  exerciseChipSubtext: { color: colors.muted, fontSize: 9, fontWeight: '600', marginTop: 1 },
+  exerciseChipSubtextSelected: { color: colors.surface },
   chartName: { color: colors.ink, fontSize: 13, fontWeight: '900', marginTop: 2 },
+  chartEnglishName: { color: colors.muted, fontSize: 11, fontWeight: '600', marginTop: -8 },
   chartSummary: { alignItems: 'baseline', flexDirection: 'row', gap: 7 },
   chartPeak: { color: colors.accentDark, fontSize: 21, fontWeight: '900' },
   chartPeakCaption: { color: colors.muted, fontSize: 10 },

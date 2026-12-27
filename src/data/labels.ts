@@ -1,3 +1,5 @@
+import { gear, requirements, type Gear } from './requirements';
+
 function normalized(value: string) {
   return value.toLocaleLowerCase('en').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
@@ -19,7 +21,7 @@ const muscleLabels: Record<string, string> = {
   'forearm extensors': 'Ön kol dış kasları',
   'forearm flexors': 'Ön kol iç kasları',
   'forearms': 'Ön kol',
-  'gastrocnemius': 'Baldır',
+  'gastrocnemius': 'Baldır (gastroknemius)',
   'glutes': 'Kalça',
   'gluteus maximus': 'Büyük kalça',
   'gluteus medius': 'Orta kalça',
@@ -42,8 +44,10 @@ const muscleLabels: Record<string, string> = {
   'rectus abdominis': 'Düz karın kası',
   'rhomboids': 'Kürek kemiği çevresi',
   'serratus anterior': 'Ön testere kası',
+  'supraspinatus': 'Kürek üstü kası',
+  'tibialis anterior': 'Ön kaval kası',
   'shoulders': 'Omuz',
-  'soleus': 'Baldır',
+  'soleus': 'Baldır (soleus)',
   'traps': 'Trapez',
   'trapezius': 'Trapez',
   'transverse abdominis': 'Derin karın kası',
@@ -54,6 +58,13 @@ const muscleLabels: Record<string, string> = {
 
 const equipmentLabels: Record<string, string> = {
   'ab crunch machine': 'Karın makinesi',
+  'chest fly machine': 'Göğüs açış makinesi',
+  'chest press machine': 'Göğüs presi makinesi',
+  'hip abduction machine': 'Kalça dışa açış makinesi',
+  'leg extension': 'Diz açma makinesi',
+  'pec deck': 'Dirsek destekli göğüs makinesi',
+  'rower': 'Kürek makinesi',
+  'standing calf raise machine': 'Ayakta baldır makinesi',
   'ab wheel': 'Karın tekerleği',
   'assisted pullup machine': 'Destekli barfiks makinesi',
   'back extension machine': 'Bel makinesi',
@@ -64,43 +75,43 @@ const equipmentLabels: Record<string, string> = {
   'bodyweight': 'Vücut ağırlığı',
   'bosu ball': 'BOSU topu',
   'cable': 'Kablo',
-  'dip machine': 'Dip makinesi',
-  'dip station': 'Dip istasyonu',
+  'dip machine': 'Aşağı itiş makinesi',
+  'dip station': 'Paralel bar istasyonu',
   'donkey calf raise machine': 'Baldır makinesi',
   'dumbbell': 'Dambıl',
   'ez bar': 'Z bar',
   'flat bench': 'Düz sehpa',
   'glute ham developer': 'Kalça ve arka bacak sehpası',
   'gym mat': 'Antrenman matı',
-  'hack squat': 'Hack squat makinesi',
+  'hack squat': 'Eğimli çömelme makinesi',
   'hip adduction machine': 'Kalça içe çekiş makinesi',
   'hip thrust machine': 'Kalça itiş makinesi',
   'incline bench': 'Eğimli sehpa',
-  'kettlebell': 'Kettlebell',
-  'lat pulldown machine': 'Lat pulldown makinesi',
+  'kettlebell': 'Kulplu ağırlık',
+  'lat pulldown machine': 'Üstten çekiş makinesi',
   'leg curl': 'Bacak bükme makinesi',
-  'leg press': 'Leg press makinesi',
+  'leg press': 'Bacak presi makinesi',
   'leverage machine': 'Ağırlık makinesi',
   'loop band': 'Halka direnç bandı',
   'machine': 'Makine',
   'medicine ball': 'Sağlık topu',
   'none (bodyweight exercise)': 'Vücut ağırlığı',
-  'plate loaded dip machine': 'Plaka yüklü dip makinesi',
+  'plate loaded dip machine': 'Plaka yüklü aşağı itiş makinesi',
   'plate loaded lateral raise machine': 'Plaka yüklü yana açış makinesi',
   'plates': 'Ağırlık plakaları',
   'plyo box': 'Pliometrik kutu',
-  'preacher curl machine': 'Preacher curl sehpası',
+  'preacher curl machine': 'Kol bükme sehpası',
   'pull up bar': 'Barfiks barı',
   'resistance band': 'Direnç bandı',
   'resistance bands': 'Direnç bandı',
   'reverse fly machine': 'Ters açış makinesi',
   'rings': 'Halka',
   'seated calf raise machine': 'Oturarak baldır makinesi',
-  'seated row machine': 'Oturarak row makinesi',
+  'seated row machine': 'Oturarak kürek makinesi',
   'shoulder press machine': 'Omuz pres makinesi',
-  'shrug machine': 'Shrug makinesi',
-  'ski erg': 'Ski ergometre',
-  'slam ball': 'Slam ball',
+  'shrug machine': 'Omuz silkme makinesi',
+  'ski erg': 'Kayak ergometresi',
+  'slam ball': 'Yere vuruş topu',
   'sled': 'Antrenman kızağı',
   'smith machine': 'Smith makinesi',
   'stability ball': 'Denge topu',
@@ -108,7 +119,7 @@ const equipmentLabels: Record<string, string> = {
   'suspension trainer': 'Askı sistemi',
   'swiss ball': 'Pilates topu',
   'sz bar': 'Z bar',
-  'trap bar': 'Trap bar',
+  'trap bar': 'Altıgen bar',
   'tricep extension machine': 'Triseps makinesi',
   'wrist roller': 'Bilek sarma aparatı',
 };
@@ -135,6 +146,8 @@ const bodyPartLabels: Record<string, string> = {
   'chest': 'Göğüs',
   'core': 'Merkez bölge',
   'full body': 'Tüm vücut',
+  'lower arms': 'Ön kol',
+  'upper arms': 'Üst kol',
   'lower legs': 'Alt bacak',
   'shoulders': 'Omuzlar',
   'upper legs': 'Bacaklar',
@@ -167,4 +180,34 @@ export function difficultyLabel(value: string) {
     intermediate: 'Orta seviye',
   };
   return labels[normalized(value)] ?? prettify(value);
+}
+
+export const equipmentFilters = ['bodyweight', 'leg_curl', ...Object.keys(gear).sort((a,b) =>
+  gear[a as Gear].localeCompare(gear[b as Gear], 'tr'))];
+
+export function filterLabel(key: string) {
+  return key in gear ? gear[key as Gear] : equipmentLabel(key);
+}
+
+export function matchesEquipment(e: { id: string; equipment: string[] }, key: string) {
+  const required = requirements(e);
+  if (!required) return false;
+  if (key === 'bodyweight') return required.length === 0;
+  if (key === 'leg_curl') return required.includes('prone_curl') || required.includes('sitting_curl');
+  if (key === 'glute_ham_developer') return required.includes('nordic');
+  return required.includes(key as Gear);
+}
+
+export function muscleSummary(e: { primaryMuscles: string[]; secondaryMuscles: string[] }) {
+  const main = e.primaryMuscles.map(muscleLabel).join(', ');
+  const other = e.secondaryMuscles.map(muscleLabel).join(', ');
+  return 'Birincil · ' + main + (other ? '\nİkincil · ' + other : '');
+}
+
+export function equipmentSummary(exercise: { id: string; equipment: string[] }) {
+  const required = requirements(exercise);
+  if (required) return required.map(key => gear[key]).join(' + ') || 'Vücut ağırlığı';
+  const tags = exercise.equipment.map(equipmentLabel).join(', ');
+  return tags ? 'Katalog etiketi · ' + tags + ' · Tam liste doğrulanmadı'
+    : 'Ekipman gereksinimi doğrulanmadı';
 }

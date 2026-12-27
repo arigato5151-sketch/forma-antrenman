@@ -1,0 +1,17 @@
+{
+  "id": "orutarfan/ltx-video-colab-kaggle",
+  "title": "ltx-video-colab-kaggle",
+  "code_file": "blender_cycles_colab_kaggle.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "orutarfan/forma-blender-2-ornek"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}
