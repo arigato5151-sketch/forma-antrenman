@@ -56,7 +56,8 @@ standing = (
     or name.startswith("smith-machine")
     or name.startswith("bodyweight")
 )
-inclined = "supported" in name
+inclined = name == "chest-supported-smith-machine-row"
+seated_chest_row = name == "chest-supported-machine-row"
 rear_view = bool(
     targets.intersection(
         {
@@ -87,8 +88,14 @@ def setup_station():
     if not upper_station:
         return build_lower()
     if inclined:
-        pad((0, -0.11, 0.23), (0.304, 0.073, 0.77), 0.98)
-        support((0, -0.19, 0.12), -0.95)
+        # Eğimli göğüs destek minderini sırtın içine değil göğsün altına yerleştir.
+        pad((0, -0.135, 0.005), (0.30, 0.075, 0.78), 0.98)
+        support((0, 0.14, -0.16), -0.95)
+        support((0, -0.34, 0.12), -0.95)
+    elif seated_chest_row:
+        seat(False)
+        pad((0, -0.215, 0.28), (0.24, 0.075, 0.34), 0.14)
+        support((0, -0.23, 0.14), -0.536)
     elif not standing:
         seat(not (reverse or pulldown or "preacher" in name))
         if reverse:
@@ -126,14 +133,15 @@ def setup_station():
         pad((0, -0.104, 0.282), (0.517, 0.049, 0.253), -0.69)
     if not smith and not pulldown and not name.startswith("bodyweight"):
         for s in (-1, 1):
-            y0 = -0.73 if inclined or reverse else 0.352
+            y0 = -0.78 if seated_chest_row else -0.73 if inclined or reverse else 0.352
+            z_top = 0.54 if seated_chest_row else 0.702
             rod(
                 (s * 0.507, y0, -0.947 if standing or inclined else -0.537),
-                (s * 0.507, y0, 0.702),
+                (s * 0.507, y0, z_top),
                 0.029,
                 steel,
             )
-            rod((s * 0.507, y0, 0.702), (s * 0.507, y0, 0.417), 0.048, black)
+            rod((s * 0.507, y0, z_top), (s * 0.507, y0, 0.417), 0.048, black)
 
 
 def camera_station():
@@ -142,7 +150,7 @@ def camera_station():
     size = 2.44
     if upper_station:
         if row:
-            focus = V((0, -0.262, -0.122))
+            focus = V((0, -0.262, -0.122 if not seated_chest_row else 0.10))
         if not standing and not inclined:
             size = 2.04
         if over or pulldown:
@@ -150,6 +158,10 @@ def camera_station():
             focus.z = 0.171 if standing else 0.389
         if smith:
             size = max(size, 2.66)
+        if name == "smith-machine-reverse-grip-bent-over-row":
+            cam.location = (4.0, 1.5, 1.55)
+            focus = V((0, -0.22, -0.05))
+            size = 2.66
         if "upright" in name:
             cam.location = (3, 3.2, 2.1)
     elif rail_move:
@@ -168,6 +180,10 @@ def animate_station(u):
     pitch = (
         0.98
         if inclined
+        else 0.14
+        if seated_chest_row
+        else 0.82
+        if name == "smith-machine-reverse-grip-bent-over-row"
         else 1.064
         if row
         else -0.105 * u
@@ -178,15 +194,29 @@ def animate_station(u):
     P = (
         V((0, 0.184, -0.055))
         if standing and row
-        else V((0, 0.172, 0))
+        else V((0, 0.172, -0.02))
         if inclined
         else V((0, 0, 0))
     )
     pose("body", P, B)
     pose("head", P + B @ V((0, 0, 0.64)), rx(0.76 * pitch))
     for s in (-1, 1):
-        T = rx(-0.47 if standing and row else 0 if standing or inclined else -pi / 2)
-        limbs(s, P, T, rx(0.055 if standing and row else 0), rx(0))
+        T = rx(
+            -0.47
+            if standing and row
+            else -0.22
+            if inclined
+            else 0
+            if standing
+            else -pi / 2
+        )
+        limbs(
+            s,
+            P,
+            T,
+            rx(0.055 if standing and row else 0.18 if inclined else 0),
+            rx(0),
+        )
         A = P + B @ V((s * 0.212, 0.025, 0.535))
         pole = V((s * 0.63, 0.74, -0.63))
         turn = 0
@@ -215,15 +245,28 @@ def animate_station(u):
             pole = V((s, 0.42, -1))
             turn = pi / 2 if close else 0
         elif row:
-            H = V(
-                (
-                    s * (0.243 if "reverse" in name else 0.314),
-                    -0.485 if inclined else -0.317,
-                    A.z - 0.612 + 0.419 * u,
+            if seated_chest_row:
+                H = A + V((s * (0.04 + 0.04 * u), -0.58 + 0.38 * u, -0.10 - 0.06 * u))
+                pole = B @ V((s * 0.35, 1.0, -0.55))
+                turn = pi / 2
+            elif name == "smith-machine-reverse-grip-bent-over-row":
+                H = V((s * 0.243, -0.317, A.z - 0.60 + 0.36 * u))
+                pole = B @ V((s * 0.12, 1.0, -0.78))
+                turn = pi
+            elif inclined:
+                H = V((s * 0.314, -0.485, A.z - 0.59 + 0.40 * u))
+                pole = B @ V((s * 0.32, 1, -0.38))
+                turn = 0
+            else:
+                H = V(
+                    (
+                        s * (0.243 if "reverse" in name else 0.314),
+                        -0.317,
+                        A.z - 0.612 + 0.419 * u,
+                    )
                 )
-            )
-            pole = B @ V((s * 0.32, 1, -0.38))
-            turn = pi if "reverse" in name else 0
+                pole = B @ V((s * 0.32, 1, -0.38))
+                turn = pi if "reverse" in name else 0
         elif shrug:
             A.z += 0.078 * u
             H = A + V((s * 0.101, -0.111, -0.609))
@@ -275,7 +318,11 @@ def animate_station(u):
             segment("cord", top, (0, -0.074, 1.408))
             segment(s, H, top, 0.019)
         else:
-            link = V((s * 0.507, -0.73 if inclined or reverse else 0.352, 0.549))
+            link = (
+                V((s * 0.44, -0.78, 0.36))
+                if seated_chest_row
+                else V((s * 0.507, -0.73 if inclined or reverse else 0.352, 0.549))
+            )
             joint = V((s * max(0.45, abs(H.x) + 0.116), H.y, H.z))
             if axis is not None:
                 end = H + axis*.097

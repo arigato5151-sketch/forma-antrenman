@@ -476,6 +476,9 @@ def setup_supine():
 def camera_supine():
     cam.location = (3.9, -1.85, 2.32) if not skull else (4, 2.23, 1.54)
     focus = V((0, 0.25 if pullover else 0.105, 0.17))
+    if name == "kettlebell-floor-press":
+        cam.location = (2.4, -3.7, 2.15)
+        focus = V((0, 0.15, 0.18))
     cam.rotation_euler = (focus - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.ortho_scale = 2.62 if bar else 2.44 if pullover else 2.22
 
@@ -525,13 +528,17 @@ def animate_supine(u):
                 if "close" in name
                 else 0.315
                 if bar
+                else 0.36 - 0.14 * u
+                if name == "kettlebell-floor-press"
                 else 0.424 - 0.173 * u
             )
             delta = V(
                 (
                     s * (width - 0.212),
                     -0.112 * (1 - u) - 0.193 * tilt_bench,
-                    (0.288 if on_floor else 0.185) * (1 - u) + 0.604 * u,
+                    (0.26 * (1 - u) + 0.63 * u)
+                    if name == "kettlebell-floor-press"
+                    else (0.288 if on_floor else 0.185) * (1 - u) + 0.604 * u,
                 )
             )
             if "close" in name:

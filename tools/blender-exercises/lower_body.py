@@ -1041,7 +1041,7 @@ def press_arm(A, s, u):
             )
         )
     else:
-        x = 0.21 if close else (0.46 if name.startswith("wide") else 0.369)
+        x = 0.175 if (close and ez) else (0.21 if close else (0.46 if name.startswith("wide") else 0.369))
         if not bar:
             x = 0.094 if close else 0.195 + 0.194 * u
         depth = 0.34 if floor else (0.256 if name == "spoto-press" else 0.224)

@@ -558,6 +558,9 @@ def retarget_frame(forma_arm, mpfb_rig, pelvis_local_z, scale_factor, grip_targe
                 else:
                     pron = math.pi * max(0.0, (96 - f_cur) / 8.0)
                 des_k_base = Matrix.Rotation(-f_side * pron, 3, palm_dir) @ des_k_base
+            elif exercise_id == "smith-machine-reverse-grip-bent-over-row":
+                # Ters (alttan/supinated) tutuş: önkol ve bilek 180° döndürülür
+                des_k_base = Matrix.Rotation(-f_side * math.pi, 3, palm_dir) @ des_k_base
             if index_b in mpfb_rig.pose.bones and pinky_b in mpfb_rig.pose.bones:
                 des_k = des_k_base
                 des_k = des_k - palm_dir * des_k.dot(palm_dir)
@@ -838,7 +841,7 @@ def render_one(exercise_id, blend_path, entry, out_dir, args):
     if frames_dir.exists():
         shutil.rmtree(frames_dir, ignore_errors=True)
     frames_dir.mkdir(parents=True, exist_ok=True)
-    cycle = exercise_id in ("zottman-curl", "kettlebell-halo")
+    cycle = exercise_id in ("zottman-curl", "kettlebell-halo", "walking-lunge")
     sample_frames = (
         ([1, 25, 49, 73] if cycle else [1, 25, 49])
         if args.preview_only

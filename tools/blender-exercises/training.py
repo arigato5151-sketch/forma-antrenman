@@ -67,7 +67,6 @@ hack = name.startswith("hack")
 bulgarian = "bulgarian" in name
 lat_squat = name in ("side-lunge", "cossack-squat")
 one_load = name.startswith("one-arm") or name in (
-    "db-somersault-squat",
     "kettlebell-lunge-press",
     "dumbbell-side-bend",
     "db-kickstand-deadlift",
@@ -75,6 +74,7 @@ one_load = name.startswith("one-arm") or name in (
     "kettlebell-offset-reverse-lunge-and-press",
 )
 shared = name in (
+    "db-somersault-squat",
     "kettlebell-pistol-squat",
     "kettlebell-rotational-lunge",
     "jefferson-curl",
@@ -134,6 +134,10 @@ def camera_training():
         cam.location = (3.23, 3.4, 1.12)
     if name == "leg-swing-front-to-back":
         cam.location = (4, -0.77, 1.27)
+    if name == "kettlebell-rotational-lunge":
+        cam.location = (3.3, -3.5, 1.35)
+    if name == "walking-lunge":
+        cam.location = (3.8, -2.2, 1.30)
     focus = V((0, -0.158 if rdl or step or through else 0, 0.182 if step else -0.047))
     cam.rotation_euler = (focus - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.ortho_scale = 2.63 if step or "press" in name else 2.38
@@ -148,12 +152,17 @@ def grip_load(s, A, H, B, pole=None, turn=pi / 2, rack=False):
     H = A + (H - A).normalized() * min(0.631, (H - A).length)
     hold(s, A, H, pole if pole is not None else V((s * 0.54, 1, -0.46)), B, turn)
     if s in bells:
-        center = V((0, H.y, H.z)) if shared else H
-        key(
-            bells[s],
-            center,
-            rz(s * 0.645) @ rx(0.935) if rack and not shared else rx(0),
-        )
+        if name == "kettlebell-rotational-lunge":
+            center = H - B @ V((s * 0.055, 0, 0))
+        else:
+            center = V((0, H.y, H.z)) if shared else H
+        if name == "db-somersault-squat":
+            rot = ry(pi / 2)
+        elif rack and not shared:
+            rot = rz(s * 0.645) @ rx(0.935)
+        else:
+            rot = rx(0)
+        key(bells[s], center, rot)
     return H
 
 
@@ -326,16 +335,55 @@ def setup_squats():
     if "smith" in name:
         for s in (-1, 1):
             rod((s * 0.658, 0, -0.947), (s * 0.658, 0, 0.953), 0.024, steel)
+    if name == "db-somersault-squat":
+        # Topuk yükseltme blokları: diz-baskın dik çömelme
+        for s in (-1, 1):
+            rod((s * 0.16, 0.06, -0.954), (s * 0.16, 0.06, -0.914), 0.095, black)
 
 
 
 def squats(u):
+    if name == "walking-lunge":
+        # Kesintisiz 2 adımlı değişmeli döngü: f1 Sol önde -> f25 dik geçiş -> f49 Sağ önde -> f73 dik geçiş
+        t = (i - 1) / 96.0
+        phase = cos(2.0 * pi * t)
+        dip = abs(phase)
+        swing = sin(2.0 * pi * t)
+        pitch = 0.12 * dip
+        P = V((0, 0, -0.37 * dip))
+        B = rx(pitch)
+        pose_torso(P, B, rx(0.65 * pitch))
+        for s in (-1, 1):
+            A = P + B @ V((s * 0.212, 0.025, 0.535))
+            hip = P + V((s * 0.113, 0, 0))
+            if s > 0:
+                # Sol bacak: t=0 önde (-0.42), t=0.5 arkada (+0.44), t=0.75 öne salınımda (+0.09m yüksek)
+                fy = -0.42 * phase
+                lift = 0.09 * max(0.0, -swing)
+                back_amount = max(0.0, -phase)
+            else:
+                # Sağ bacak: t=0 arkada (+0.44), t=0.5 önde (-0.42), t=0.25 öne salınımda (+0.09m yüksek)
+                fy = 0.42 * phase
+                lift = 0.09 * max(0.0, swing)
+                back_amount = max(0.0, phase)
+            if fy > 0:
+                fy *= 0.44 / 0.42
+            fz = -0.85 + lift + 0.07 * back_amount
+            solve_leg(s, hip, V((0, fy, fz)), 1.05 * back_amount)
+            H = P + B @ V((s * 0.175, 0.0, 0.06))
+            grip_load(s, A, H, B, V((s * 0.55, 0.85, -0.25)), pi / 2, False)
+        return
     depth = 1.411 * u
     shin = 0.603 * u
     pitch = 0.507 * u
     foot = 0
     lunge = "lunge" in name and not lat_squat
     anchor = 0
+    if name == "db-somersault-squat":
+        depth = 1.46 * u
+        shin = 0.82 * u
+        pitch = 0.24 * u
+        foot = 0.20
     if pistol:
         depth = 1.636 * u
         shin = 0.713 * u
@@ -383,16 +431,18 @@ def squats(u):
                 -0.131 - 0.282 * u if bulgarian else -0.064 - 0.353 * u,
             )
         )
+    if name == "kettlebell-rotational-lunge":
+        pitch = 0.18 * u
+        P = V((0, 0.08 * u, -0.38 * sm(u)))
     if name == "kettlebell-lunge-press":
         P.y -= .24 * u
     if lat_squat:
         P = V((0.324 * u, 0.165 * u, -0.104 - 0.273 * u))
         pitch = 0.614 * u
     B = rx(pitch)
-    if name == "db-somersault-squat":
-        B = rz(-.52 * u) @ B
-    if "rotational" in name:
-        B = B @ rz(0.745 * u)
+    if name == "kettlebell-rotational-lunge":
+        # Gövde ön bacak (+X) tarafına net döner
+        B = rx(0.18 * u) @ rz(0.92 * u)
     pose_torso(P, B, rx(0.688 * pitch))
     for s in (-1, 1):
         A = P + B @ V((s * 0.212, 0.025, 0.535))
@@ -408,6 +458,16 @@ def squats(u):
                 limbs(s, P, rx(-1.632 * u), rx(0.338 * sin(pi * u)), rx(0))
             else:
                 solve_leg(s, hip, V((0, -0.357 * u, -0.85 + h * u)), 0.21 * sin(pi * u))
+        elif name == "kettlebell-rotational-lunge":
+            if s > 0:
+                solve_leg(s, hip, V((0, -0.04 - 0.08 * u, -0.85)), 0)
+            else:
+                solve_leg(
+                    s,
+                    hip,
+                    V((0, 0.04 + 0.54 * u, -0.85 + 0.075 * u)),
+                    1.15 * u,
+                )
         elif lunge or bulgarian:
             if s > 0:
                 solve_leg(
@@ -516,11 +576,14 @@ def squats(u):
                 0.027,
             )
         elif name == "db-somersault-squat":
-            if s > 0:
-                H = P + V((.269 - .485*u, -.236 - .406*u, .512 - .469*u))
-                pole = V((.76, .22, -.73))
-            else:
-                H = A + V((-.23, -.088 - .174*u, -.512 + .333*u))
+            H = V((s * 0.045, P.y - 0.18, A.z - 0.56))
+            pole = V((s * 0.45, 1.0, -0.3))
+            turn = 0
+        elif name == "kettlebell-rotational-lunge":
+            H = P + B @ V((s * 0.055, -0.28 - 0.28 * u, 0.45 + 0.04 * u))
+            pole = B @ V((s * 0.55, 0.6, -1.0))
+            turn = 0
+            rack_load = True
         elif name == "kettlebell-lunge-press" and s > 0:
             # Hold at shoulder height in the split stance, press on standing.
             press = max(0., 1 - 1.82 * u)

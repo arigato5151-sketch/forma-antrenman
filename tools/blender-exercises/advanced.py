@@ -318,8 +318,11 @@ def other_camera():
             cam.location = (4.3, -1.15, .88)
             return V((0,.05,.47)), 2.23 if name != "bear-crawl" else 1.86
         if name.startswith("downward") or name == "pike-push-ups":
+            if name == "downward-dog-to-knee-drive":
+                cam.location = (3.4, -2.5, 0.85)
+                return V((0, -0.05, 0.35)), 2.46
             cam.location = (4.32, -.97, .86)
-            return V((0, 0, .43)), 2.46 if name.endswith("knee-drive") else 2.16
+            return V((0, 0, .43)), 2.16
         if name in ("wall-push-ups", "handstand-push-ups"):
             cam.location = (
                 (4, -0.49, 1.03) if name == "wall-push-ups" else (3.84, -1.433, 1.04)
@@ -538,10 +541,15 @@ def floor_motion(u):
             )
             thigh = T @ rx(-amount * drive)
             shin = T @ rx(0.146 * drive)
-            if name in ("downward-dog-knee-tuck", "downward-dog-to-knee-drive"):
-                lift = .98*(1-drive)**3 if name.endswith("knee-drive") else 0
-                thigh = thigh @ rx(lift)
-                shin = shin @ rx(lift + .28*drive)
+            if name == "downward-dog-to-knee-drive":
+                # Tek bacak (s=+1) üç ayaklı köpekten zemine değmeden öne dirseğe sürülür
+                lift = 0.85 * (1 - drive) ** 2
+                thigh = T @ rx(-2.60 * drive + lift)
+                shin = thigh @ rx(2.65 * sin(0.5 * pi * drive))
+                foot = shin
+            elif name == "downward-dog-knee-tuck":
+                thigh = thigh @ rx(0)
+                shin = shin @ rx(0.28 * drive)
                 foot = shin
             if name in ("downward-dog-to-low-lunge", "worlds-greatest-stretch"):
                 shin = rx(1.32 - 1.62 * u)
@@ -719,7 +727,8 @@ def back_camera():
     if name == "supine-windshield-wipers":
         cam.location = (1.1, -4.5, 2.32)
     if name == "pilates-kneeling-side-kick":
-        cam.location = (3.6, -2.41, 1.35)
+        cam.location = (3.2, -1.9, 2.25)
+        return V((0, 0.10, 0.20)), 2.42
     if name == "back-extension":
         return V((0, 0, 0)), 2.23
     return V((0, 0.035, 0.218)), 2.42
@@ -900,14 +909,18 @@ def lateral_floor(u):
             T = T @ rx(-.55)
             L = L @ rx(-.55)
         if name == "side-lying-hip-adduction" and s > 0:
-            # Üst bacak öne bükülü sabit yerde; alt bacak (s=-1) düz şekilde yukarı kalkar
-            T = Matrix.Rotation(-pi / 2, 3, "Y") @ rx(pi / 2 - 0.95)
-            L = Matrix.Rotation(-pi / 2, 3, "Y") @ rx(pi / 2 + 0.55)
+            # Üst bacak öne bükülü, ayağı alt uyluğun önünde zemine sağlam bassın
+            hip_top = P + V((0, 0, 0.113))
+            knee_top = hip_top + V((0.32, 0.22, 0.22))
+            foot_top = V((0.34, 0.30, -0.11))
+            T = V((0.034, 0, -0.45)).rotation_difference(knee_top - hip_top).to_matrix()
+            L = V((0.029, 0, -0.40)).rotation_difference(foot_top - knee_top).to_matrix()
         if name == "pilates-kneeling-side-kick" and s < 0:
             T = rx(0.25)
             L = rx(1.49)
         if name == "pilates-kneeling-side-kick" and s > 0:
-            T = L = rz(.54*(2*u-1)) @ rx(.18) @ Matrix.Rotation(-pi/2, 3, "Y") @ rx(pi/2)
+            # Üst bacak kalça hizasında yatay kalıp öne (+X) ve hafif arkaya (-X) süpürür
+            T = L = rz(0.68 * (1 - 2 * u)) @ Matrix.Rotation(-pi / 2, 3, "Y") @ rx(pi / 2)
         limbs(s, P + V((-s * 0.113, 0, s * 0.113)), T, L, L)
         knees[s] = P + V((0, 0, s * 0.113)) + T @ V((s * 0.034, 0, -0.45))
         A = P + B @ V((s * 0.212, 0.025, 0.535))
@@ -924,9 +937,13 @@ def lateral_floor(u):
             H = A + V((0, 0.597 * cos(1.447 * u), 0.597 * sin(1.447 * u)))
         if name == "pilates-kneeling-side-kick":
             if s < 0:
-                reach(s, A, V((A.x, A.y-.07, -.195)), V((-.45,1,0)), rz(pi/2) @ rx(-pi/2) @ rz(pi/2))
+                # Alt el dizin/kavalın bastığı aynı zemin düzlemine otursun
+                knee_bot = P + V((0.113, 0, -0.113)) + rx(0.25) @ V((-0.034, 0, -0.45))
+                ankle_bot = knee_bot + rx(1.49) @ V((-0.029, 0, -0.40))
+                ground_z = min(knee_bot.z, ankle_bot.z)
+                reach(s, A, V((A.x, A.y - 0.07, ground_z)), V((-0.45, 1, 0)), rz(pi / 2) @ rx(-pi / 2) @ rz(pi / 2))
             else:
-                reach(s, A, H, V((-.4,.2,1)))
+                reach(s, A, H, V((-0.4, 0.2, 1)))
         else:
             grip_load(s, A, H, B)
     if name.startswith("banded"):

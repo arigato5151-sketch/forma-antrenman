@@ -43,9 +43,14 @@ def prepare_equipment(name, scene, cam):
         return {}
     add_props(name, scene)
     if 'chest-supported' in name or name == 'dumbbell-bench-pull':
-        cam.location = (4, -2.7, 0.86)
-        cam.rotation_euler = (Vector((0, -.20, -.10)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
-        cam.data.ortho_scale = 2.65
+        if name == 'chest-supported-smith-machine-row':
+            cam.location = (3.8, 2.5, 1.55)
+            cam.rotation_euler = (Vector((0, -0.20, -0.05)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+            cam.data.ortho_scale = 2.75
+        else:
+            cam.location = (4, -2.7, 0.86)
+            cam.rotation_euler = (Vector((0, -.20, -.10)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+            cam.data.ortho_scale = 2.65
     if name in ('trx-lunge','straight-arm-pulldown','banded-terminal-knee-extension'):
         cam.location = (4.2,-2.1,1.1)
         cam.rotation_euler = (Vector((0,-.33,.20))-cam.location).to_track_quat('-Z','Y').to_euler()
@@ -71,7 +76,7 @@ def prepare_equipment(name, scene, cam):
             'bent-knee-copenhagen-raises': (-4,2.8,2.15,.17,2.4),
             'copenhagen-plank-raises': (-4,2.8,2.15,.17,2.4),
             'pilates-side-bend': (4,-1.17,1.2,.22,2.48),
-            'close-grip-ez-bar-bench-press': (1.9,-3.5,4.5,.04,2.55),
+            'close-grip-ez-bar-bench-press': (4.0, 1.45, 1.80, .06, 2.46),
             'handstand-push-ups': (3.7,-3,1.04,.08,2.55),
             'medicine-ball-side-throw': (-4.12,-4.3,1.62,.02,2.97),
             'jefferson-curl': (4,-3,1.1,-.075,2.35),

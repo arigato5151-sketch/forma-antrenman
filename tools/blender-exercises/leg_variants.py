@@ -290,22 +290,32 @@ def animate_legs(u):
         )
         body = rx(lean)
     if split:
-        step = 1 if "split-squat" in name else sm(u / 0.51)
-        depth = u if "split-squat" in name else sm((u - 0.24) / 0.76)
-        forward = "reverse" not in name and "split-squat" not in name
-        origin = (-0.421 if forward else 0.355 if "reverse" in name else 0) * step
-        if guided:
-            origin = 0.174 * step if "reverse" in name else 0.12
-        lean = 0.07 + 0.19 * depth
-        body = rx(lean)
-        y = origin - 0.059 * depth
-        if guided:
+        if name == "smith-machine-reverse-lunge":
+            # İki ayak yan yana dik başlanır, arka ayak geriye yay çizerek adım atıp geri döner
+            step = sm(u / 0.50)
+            depth = sm((u - 0.25) / 0.75)
+            origin = 0.0
+            lean = 0.04 + 0.16 * depth
+            body = rx(lean)
             y = guide_y - (body @ V((0, 0.146, 0.56))).y
-        pelvis = V((0, y, -0.005 - 0.117 * step - 0.276 * depth))
-        if guided and "reverse" in name:
-            pelvis.z -= 0.035 * (1 - step)
-        if "bulgarian" in name:
-            pelvis.z += 0.012
+            pelvis = V((0, y, -0.05 * step - 0.34 * depth))
+        else:
+            step = 1 if "split-squat" in name else sm(u / 0.51)
+            depth = u if "split-squat" in name else sm((u - 0.24) / 0.76)
+            forward = "reverse" not in name and "split-squat" not in name
+            origin = (-0.421 if forward else 0.355 if "reverse" in name else 0) * step
+            if guided:
+                origin = 0.174 * step if "reverse" in name else 0.12
+            lean = 0.07 + 0.19 * depth
+            body = rx(lean)
+            y = origin - 0.059 * depth
+            if guided:
+                y = guide_y - (body @ V((0, 0.146, 0.56))).y
+            pelvis = V((0, y, -0.005 - 0.117 * step - 0.276 * depth))
+            if guided and "reverse" in name:
+                pelvis.z -= 0.035 * (1 - step)
+            if "bulgarian" in name:
+                pelvis.z += 0.012
     pose("body", pelvis, body)
     pose("head", pelvis + body @ V((0, 0, 0.64)), rx(lean * 0.62))
     shoulder = pelvis + body @ V((0, 0.025, 0.535))
@@ -343,27 +353,36 @@ def animate_legs(u):
             pose("shin" + k, K, L)
             pose("foot" + k, B, rz(s * 0.31 if wide else 0) @ rx(foot))
         if split:
-            lifted = 0.084 * sin(pi * step) if ((s == 1) == forward) else 0.0
-            if s == 1:
-                target = V(
-                    (
-                        s * 0.176,
-                        -0.178
-                        if guided and "reverse" in name
-                        else origin - 0.355 * step,
-                        -0.853 + lifted,
-                    )
-                )
-                pitch = 0
+            if name == "smith-machine-reverse-lunge":
+                if s == 1:
+                    target = V((s * 0.176, -0.04, -0.853))
+                    pitch = 0
+                else:
+                    lifted = 0.09 * sin(pi * step)
+                    pitch = 0.85 * step + 0.35 * depth
+                    target = V((s * 0.176, -0.04 + 0.66 * step, -0.853 + 0.11 * step + lifted))
             else:
-                pitch = 0.89 * step + 0.37 * depth
-                target = V(
-                    (s * 0.176, origin + 0.421 * step, -0.853 + 0.128 * step + lifted)
-                )
-                if "bulgarian" in name:
-                    target.y = 0.452
-                    target.z = -0.449
-                    pitch = 1.98
+                lifted = 0.084 * sin(pi * step) if ((s == 1) == forward) else 0.0
+                if s == 1:
+                    target = V(
+                        (
+                            s * 0.176,
+                            -0.178
+                            if guided and "reverse" in name
+                            else origin - 0.355 * step,
+                            -0.853 + lifted,
+                        )
+                    )
+                    pitch = 0
+                else:
+                    pitch = 0.89 * step + 0.37 * depth
+                    target = V(
+                        (s * 0.176, origin + 0.421 * step, -0.853 + 0.128 * step + lifted)
+                    )
+                    if "bulgarian" in name:
+                        target.y = 0.452
+                        target.z = -0.449
+                        pitch = 1.98
             K = solve_leg(s, hip, target, pitch)
         A = shoulder + V((s * 0.212, 0, 0))
         pole = V((s * 0.8, 0.4, -1))
