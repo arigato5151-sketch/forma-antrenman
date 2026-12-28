@@ -12,19 +12,19 @@ export type GeminiModelOption = {
 
 export const FALLBACK_GEMINI_MODELS: readonly GeminiModelOption[] = [
   {
-    id: 'gemini-helium',
-    label: 'Gemini Helium',
-    description: 'Varsayılan · Günlük sohbet ve koçluk için dengeli',
+    id: 'gemini-2.5-flash-lite',
+    label: 'Gemini 2.5 Flash-Lite',
+    description: 'En hızlı · Düşük gecikme ve yüksek ücretsiz kota',
   },
   {
-    id: 'gemini-3.5-flash-lite',
-    label: 'Gemini 3.5 Flash-Lite',
-    description: 'Hızlı · Yüksek ücretsiz kota dostu',
+    id: 'gemini-2.5-flash',
+    label: 'Gemini 2.5 Flash',
+    description: 'Dengeli · Hızlı sohbet ve kaliteli program üretimi',
   },
   {
-    id: 'gemini-4-hydrogen',
-    label: 'Gemini 4 Hydrogen',
-    description: 'Detaylı · Uzun program ve analiz yanıtları',
+    id: 'gemini-2.0-flash',
+    label: 'Gemini 2.0 Flash',
+    description: 'Stabil · Hızlı klasik Flash modeli',
   },
 ] as const;
 

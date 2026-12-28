@@ -22,9 +22,13 @@ import {
 } from '@/ai/gemini';
 import {
   buildProgramInterviewInstruction,
+  buildProgramPromptFromAnswers,
   parseProgramInterviewTurn,
   PROGRAM_INTERVIEW_RESPONSE_FORMAT,
+  PROGRAM_INTERVIEW_STEPS,
+  summarizeProgramForRevision,
   type AiGeneratedProgram,
+  type InterviewStepKey,
 } from '@/ai/programBuilder';
 import {
   DEFAULT_GEMINI_MODEL,
@@ -57,8 +61,7 @@ const QUICK_PROMPTS = [
   'Antrenman öncesi 5 dakikalık etkili ısınma rutini hazırla.',
 ] as const;
 
-const PROGRAM_START_INPUT =
-  'Bana adım adım kısa sorular sorarak kişisel bir antrenman programı oluşturmaya başla. İlk soruyla başla.';
+const GENERATE_NOW_PATTERN = /şimdi oluştur|simdi olustur|hemen hazırla|hemen hazirla|programı oluştur|programi olustur/i;
 
 export default function CoachScreen() {
   const db = useSQLiteContext();
@@ -67,6 +70,10 @@ export default function CoachScreen() {
   const abortRef = useRef<AbortController | null>(null);
   const historyRef = useRef<GeminiHistoryTurn[]>([]);
   const nextMessageIdRef = useRef(0);
+  const lastScrollAtRef = useRef(0);
+  const interviewStepRef = useRef(0);
+  const interviewAnswersRef = useRef<Partial<Record<InterviewStepKey, string>>>({});
+  const currentProgramRef = useRef<AiGeneratedProgram | null>(null);
 
   const [apiKey, setApiKey] = useState('');
   const [model, setModel] = useState(DEFAULT_GEMINI_MODEL);
@@ -81,6 +88,7 @@ export default function CoachScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [streamingStarted, setStreamingStarted] = useState(false);
   const [includeUserData, setIncludeUserData] = useState(true);
 
   const paramExerciseId = typeof params.exerciseId === 'string' && params.exerciseId ? params.exerciseId : null;
@@ -98,10 +106,17 @@ export default function CoachScreen() {
     return `${prefix}-${nextMessageIdRef.current}`;
   }, []);
 
-  const scrollToBottom = useCallback(() => {
+  const scrollToBottom = useCallback((throttled = false) => {
+    if (throttled) {
+      const now = Date.now();
+      if (now - lastScrollAtRef.current < 150) return;
+      lastScrollAtRef.current = now;
+    } else {
+      lastScrollAtRef.current = Date.now();
+    }
     setTimeout(() => {
       scrollRef.current?.scrollToEnd({ animated: true });
-    }, 60);
+    }, 40);
   }, []);
 
   const refreshSettings = useCallback(async () => {
@@ -156,23 +171,26 @@ export default function CoachScreen() {
     [db, model],
   );
 
-  const requestProgramTurn = useCallback(
+  const generateOrReviseProgram = useCallback(
     async (
-      userText: string,
-      options: { showUserBubble: boolean; resetHistory?: boolean; overrideKey?: string; overrideModel?: string },
+      userRequestText: string,
+      options: {
+        showUserBubble: boolean;
+        isRevision: boolean;
+        overrideKey?: string;
+        overrideModel?: string;
+      },
     ) => {
       const activeKey = options.overrideKey ?? apiKey;
       const activeModel = options.overrideModel ?? model;
       if (!activeKey) return;
 
-      if (options.resetHistory) {
-        historyRef.current = [];
-      }
-      if (options.showUserBubble) {
-        setMessages((prev) => [...prev, { id: makeMessageId('u'), role: 'user', text: userText }]);
+      if (options.showUserBubble && userRequestText.trim()) {
+        setMessages((prev) => [...prev, { id: makeMessageId('u'), role: 'user', text: userRequestText }]);
       }
       setInput('');
       setSending(true);
+      setStreamingStarted(false);
       scrollToBottom();
 
       const controller = new AbortController();
@@ -180,18 +198,25 @@ export default function CoachScreen() {
 
       try {
         const userContext = includeUserData ? await buildUserDataSummary(db) : undefined;
-        // İlk 2 soruda 523 hareketlik kataloğu göndermeden 1-2 saniyede hızlı yanıt al; 3. turdan itibaren kataloğu dahil et.
-        const userTurnsSoFar = historyRef.current.filter((turn) => turn.role === 'user').length;
-        const includeCatalog = userTurnsSoFar >= 2;
+        const equipmentHint = interviewAnswersRef.current.equipment;
         const systemInstruction = buildProgramInterviewInstruction({
           userContextSummary: userContext,
-          includeCatalog,
+          includeCatalog: true,
+          equipmentHint,
         });
+
+        const promptInput =
+          options.isRevision && currentProgramRef.current
+            ? `${summarizeProgramForRevision(currentProgramRef.current)}\n\nKullanıcının değişiklik isteği: ${userRequestText}\nTüm programı güncelleyerek status: "program" ile döndür.`
+            : buildProgramPromptFromAnswers(interviewAnswersRef.current, userRequestText);
+
         const reply = await createGeminiInteraction({
           apiKey: activeKey,
           model: activeModel,
-          input: userText,
-          history: historyRef.current,
+          cachedModels,
+          thinkingMode: 'off',
+          maxOutputTokens: 2048,
+          input: promptInput,
           systemInstruction,
           responseFormat: PROGRAM_INTERVIEW_RESPONSE_FORMAT,
           signal: controller.signal,
@@ -199,14 +224,9 @@ export default function CoachScreen() {
 
         await syncResolvedModel(reply.model, activeKey);
 
-        historyRef.current = [
-          ...historyRef.current,
-          { role: 'user', text: userText },
-          { role: 'model', text: reply.text },
-        ];
-
         const parsed = parseProgramInterviewTurn(reply.text);
         if (parsed.status === 'program') {
+          currentProgramRef.current = parsed.program;
           setMessages((prev) => [
             ...prev,
             {
@@ -231,10 +251,10 @@ export default function CoachScreen() {
         }
         scrollToBottom();
       } catch (error) {
-        const message = error instanceof Error ? error.message : 'Yanıt alınamadı.';
+        const message = error instanceof Error ? error.message : 'Program hazırlanamadı.';
         setMessages((prev) => [
           ...prev,
-          { id: makeMessageId('e'), role: 'error', text: message, retryText: userText },
+          { id: makeMessageId('e'), role: 'error', text: message, retryText: userRequestText },
         ]);
         scrollToBottom();
       } finally {
@@ -242,27 +262,53 @@ export default function CoachScreen() {
           abortRef.current = null;
         }
         setSending(false);
+        setStreamingStarted(false);
       }
     },
-    [apiKey, db, includeUserData, makeMessageId, model, scrollToBottom, syncResolvedModel],
+    [apiKey, cachedModels, db, includeUserData, makeMessageId, model, scrollToBottom, syncResolvedModel],
   );
 
-  const startProgramInterview = useCallback(
-    (overrideKey?: string, overrideModel?: string) => {
-      abortRef.current?.abort();
-      historyRef.current = [];
-      setMode('program');
-      setMessages([]);
-      setInput('');
-      void requestProgramTurn(PROGRAM_START_INPUT, {
-        showUserBubble: false,
-        resetHistory: true,
-        overrideKey,
-        overrideModel,
-      });
+  const showLocalInterviewStep = useCallback(
+    (stepIndex: number) => {
+      const step = PROGRAM_INTERVIEW_STEPS[stepIndex];
+      if (!step) return;
+      interviewStepRef.current = stepIndex;
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: makeMessageId('a'),
+          role: 'assistant',
+          text: step.question,
+          quickReplies: [...step.quickReplies],
+          step: { current: stepIndex + 1, total: PROGRAM_INTERVIEW_STEPS.length },
+        },
+      ]);
+      scrollToBottom();
     },
-    [requestProgramTurn],
+    [makeMessageId, scrollToBottom],
   );
+
+  const startProgramInterview = useCallback(() => {
+    abortRef.current?.abort();
+    historyRef.current = [];
+    interviewAnswersRef.current = {};
+    interviewStepRef.current = 0;
+    currentProgramRef.current = null;
+    setSending(false);
+    setStreamingStarted(false);
+    setMode('program');
+    setInput('');
+    const firstStep = PROGRAM_INTERVIEW_STEPS[0];
+    setMessages([
+      {
+        id: makeMessageId('a'),
+        role: 'assistant',
+        text: firstStep.question,
+        quickReplies: [...firstStep.quickReplies],
+        step: { current: 1, total: PROGRAM_INTERVIEW_STEPS.length },
+      },
+    ]);
+  }, [makeMessageId]);
 
   useEffect(() => {
     if (paramMode !== 'program' || !loaded || !apiKey || handledModeStartRef.current) return;
@@ -294,7 +340,7 @@ export default function CoachScreen() {
       setSetupKey('');
       if (paramMode === 'program') {
         handledModeStartRef.current = true;
-        startProgramInterview(trimmed, result.model);
+        startProgramInterview();
       }
     } catch (error) {
       setSetupError(error instanceof Error ? error.message : 'Anahtar doğrulanamadı.');
@@ -307,9 +353,11 @@ export default function CoachScreen() {
     abortRef.current?.abort();
     historyRef.current = [];
     setSending(false);
-    setMessages([]);
+    setStreamingStarted(false);
     if (mode === 'program') {
-      void requestProgramTurn(PROGRAM_START_INPUT, { showUserBubble: false, resetHistory: true });
+      startProgramInterview();
+    } else {
+      setMessages([]);
     }
   };
 
@@ -318,12 +366,41 @@ export default function CoachScreen() {
     abortRef.current?.abort();
     historyRef.current = [];
     setSending(false);
-    setMessages([]);
+    setStreamingStarted(false);
     setInput('');
-    setMode(nextMode);
     if (nextMode === 'program') {
-      void requestProgramTurn(PROGRAM_START_INPUT, { showUserBubble: false, resetHistory: true });
+      startProgramInterview();
+    } else {
+      setMode('chat');
+      setMessages([]);
     }
+  };
+
+  const handleProgramUserInput = (rawText: string) => {
+    setMessages((prev) => [...prev, { id: makeMessageId('u'), role: 'user', text: rawText }]);
+    setInput('');
+    scrollToBottom();
+
+    if (currentProgramRef.current) {
+      void generateOrReviseProgram(rawText, { showUserBubble: false, isRevision: true });
+      return;
+    }
+
+    const wantsNow = GENERATE_NOW_PATTERN.test(rawText);
+    const currentStep = PROGRAM_INTERVIEW_STEPS[interviewStepRef.current];
+    if (currentStep && !wantsNow) {
+      interviewAnswersRef.current[currentStep.key] = rawText;
+    }
+
+    if (!wantsNow && interviewStepRef.current < PROGRAM_INTERVIEW_STEPS.length - 1) {
+      showLocalInterviewStep(interviewStepRef.current + 1);
+      return;
+    }
+
+    void generateOrReviseProgram(wantsNow ? rawText : '', {
+      showUserBubble: false,
+      isRevision: false,
+    });
   };
 
   const sendMessage = async (rawText?: string) => {
@@ -331,7 +408,7 @@ export default function CoachScreen() {
     if (!text || sending || !apiKey) return;
 
     if (mode === 'program') {
-      await requestProgramTurn(text, { showUserBubble: true });
+      handleProgramUserInput(text);
       return;
     }
 
@@ -340,9 +417,13 @@ export default function CoachScreen() {
       role: 'user',
       text,
     };
+    const assistantId = makeMessageId('a');
+    let streamedAny = false;
+
     setMessages((prev) => [...prev, userMessage]);
     setInput('');
     setSending(true);
+    setStreamingStarted(false);
     scrollToBottom();
 
     const controller = new AbortController();
@@ -356,34 +437,55 @@ export default function CoachScreen() {
       const reply = await createGeminiInteraction({
         apiKey,
         model,
+        cachedModels,
+        thinkingMode: 'off',
+        maxOutputTokens: 700,
         input: text,
-        history: historyRef.current,
+        history: historyRef.current.slice(-10),
         systemInstruction,
         signal: controller.signal,
+        onChunk: (accumulated) => {
+          if (!accumulated) return;
+          if (!streamedAny) {
+            streamedAny = true;
+            setStreamingStarted(true);
+            setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', text: accumulated }]);
+          } else {
+            setMessages((prev) =>
+              prev.map((item) => (item.id === assistantId ? { ...item, text: accumulated } : item)),
+            );
+          }
+          scrollToBottom(true);
+        },
       });
       await syncResolvedModel(reply.model, apiKey);
       historyRef.current = [
         ...historyRef.current,
-        { role: 'user', text },
-        { role: 'model', text: reply.text },
-      ];
-      setMessages((prev) => [
-        ...prev,
-        { id: makeMessageId('a'), role: 'assistant', text: reply.text },
-      ]);
+        { role: 'user' as const, text },
+        { role: 'model' as const, text: reply.text },
+      ].slice(-10);
+
+      if (streamedAny) {
+        setMessages((prev) =>
+          prev.map((item) => (item.id === assistantId ? { ...item, text: reply.text } : item)),
+        );
+      } else {
+        setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', text: reply.text }]);
+      }
       scrollToBottom();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Yanıt alınamadı.';
-      setMessages((prev) => [
-        ...prev,
-        { id: makeMessageId('e'), role: 'error', text: message, retryText: text },
-      ]);
+      setMessages((prev) => {
+        const cleaned = streamedAny ? prev.filter((item) => item.id !== assistantId) : prev;
+        return [...cleaned, { id: makeMessageId('e'), role: 'error', text: message, retryText: text }];
+      });
       scrollToBottom();
     } finally {
       if (abortRef.current === controller) {
         abortRef.current = null;
       }
       setSending(false);
+      setStreamingStarted(false);
     }
   };
 
@@ -628,15 +730,18 @@ export default function CoachScreen() {
                     >
                       {message.text}
                     </Text>
-                    {message.role === 'error' && message.retryText && isLatest && !sending ? (
+                    {message.role === 'error' && isLatest && !sending ? (
                       <Pressable
                         accessibilityRole="button"
                         onPress={() => {
-                          const retryValue = message.retryText!;
+                          const retryValue = message.retryText ?? '';
                           setMessages((prev) => prev.filter((item) => item.id !== message.id));
                           if (mode === 'program') {
-                            void requestProgramTurn(retryValue, { showUserBubble: false });
-                          } else {
+                            void generateOrReviseProgram(retryValue, {
+                              showUserBubble: false,
+                              isRevision: Boolean(currentProgramRef.current),
+                            });
+                          } else if (retryValue) {
                             void sendMessage(retryValue);
                           }
                         }}
@@ -668,11 +773,11 @@ export default function CoachScreen() {
             })
           )}
 
-          {sending ? (
+          {sending && !streamingStarted ? (
             <View style={[styles.bubble, styles.assistantBubble, styles.thinkingBubble]}>
               <ActivityIndicator color={colors.accent} size="small" />
               <Text style={styles.thinkingText}>
-                {mode === 'program' ? 'Koç soruyu / programı hazırlıyor…' : 'Koç düşünüyor…'}
+                {mode === 'program' ? 'Kişisel programın hazırlanıyor…' : 'Koç yanıtlıyor…'}
               </Text>
             </View>
           ) : null}

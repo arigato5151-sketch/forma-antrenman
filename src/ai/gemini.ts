@@ -1,8 +1,11 @@
 import { sanitizeApiKey, type GeminiModelOption } from '@/ai/settings';
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
-const MODELS_TIMEOUT_MS = 45_000;
-const REQUEST_TIMEOUT_MS = 120_000;
+const MODELS_TIMEOUT_MS = 15_000;
+const REQUEST_TIMEOUT_MS = 45_000;
+const MODEL_CACHE_TTL_MS = 10 * 60 * 1000;
+
+export type ThinkingMode = 'off' | 'low';
 
 export type GeminiResponseFormat = {
   type: 'text';
@@ -23,6 +26,9 @@ export type GeminiRequest = {
   systemInstruction?: string;
   responseFormat?: GeminiResponseFormat;
   maxOutputTokens?: number;
+  cachedModels?: GeminiModelOption[];
+  thinkingMode?: ThinkingMode;
+  onChunk?: (accumulatedText: string) => void;
   signal?: AbortSignal;
 };
 
@@ -66,6 +72,9 @@ export class GeminiApiError extends Error {
   }
 }
 
+const modelListCache = new Map<string, { models: GeminiModelOption[]; expiresAt: number }>();
+const thinkingUnsupportedModels = new Set<string>();
+
 const EXCLUDED_MODEL_PATTERNS = [
   'embedding',
   'imagen',
@@ -95,28 +104,60 @@ function isTextChatModel(entry: RawModelEntry): boolean {
   return !EXCLUDED_MODEL_PATTERNS.some((pattern) => id.includes(pattern));
 }
 
-function scoreModelPriority(id: string): number {
+export function scoreModelPriority(id: string): number {
   const lower = id.toLowerCase();
   let score = 0;
 
-  // Hızlı, düşük gecikmeli ve ücretsiz kota dostu Flash / Helium modellerini öne al.
-  if (lower === 'gemini-helium') score += 200;
-  else if (lower.includes('flash') && !lower.includes('lite') && !lower.includes('exp') && !lower.includes('thinking')) score += 160;
-  else if (lower.includes('flash-lite') && !lower.includes('exp')) score += 140;
-  else if (lower.includes('hydrogen')) score += 130;
-  else if (lower.includes('flash')) score += 110;
-  else if (lower.includes('pro')) score += 80;
+  // Düşük gecikmeli ve hızlı Flash-Lite / Flash modellerini en üste al.
+  if (lower.includes('flash-lite') && !lower.includes('exp') && !lower.includes('thinking')) {
+    score += 210;
+  } else if (lower.includes('flash') && !lower.includes('lite') && !lower.includes('exp') && !lower.includes('thinking')) {
+    score += 190;
+  } else if (lower.includes('flash')) {
+    score += 120;
+  } else if (lower.includes('pro')) {
+    score += 60;
+  }
+
+  if (lower === 'gemini-2.0-flash') score += 3;
 
   const versionMatch = lower.match(/gemini-(\d+(?:\.\d+)?)/);
   if (versionMatch) {
     score += Math.round(parseFloat(versionMatch[1]) * 10);
   }
 
+  if (lower.includes('thinking')) score -= 80;
   if (/\d{2}-\d{4}|\d{4}-\d{2}|-\d{3}$/.test(lower)) score -= 25;
-  if (lower.includes('preview')) score -= 10;
-  if (lower.includes('exp')) score -= 30;
+  if (lower.includes('preview')) score -= 15;
+  if (lower.includes('exp')) score -= 40;
 
   return score;
+}
+
+export function buildThinkingConfig(
+  modelId: string,
+  mode: ThinkingMode = 'off',
+): Record<string, unknown> | undefined {
+  const lower = modelId.toLowerCase();
+  if (lower.includes('gemini-2.5-pro')) {
+    return { thinkingBudget: 128 };
+  }
+  if (lower.includes('gemini-2.5')) {
+    return mode === 'low' ? { thinkingBudget: 256 } : { thinkingBudget: 0 };
+  }
+  if (
+    lower.includes('gemini-3') ||
+    lower.includes('gemini-4') ||
+    lower.includes('helium') ||
+    lower.includes('hydrogen')
+  ) {
+    return mode === 'low' ? { thinkingLevel: 'LOW' } : { thinkingLevel: 'MINIMAL' };
+  }
+  return undefined;
+}
+
+function isThinkingConfigError(status: number | undefined, message: string): boolean {
+  return status === 400 && /thinking|unknown name|thinkingbudget|thinkinglevel/i.test(message);
 }
 
 function keyHint(cleanKey: string): string {
@@ -226,10 +267,18 @@ async function fetchWithTimeout(
 export async function listAvailableGeminiModels(
   apiKey: string,
   signal?: AbortSignal,
+  forceRefresh = false,
 ): Promise<GeminiModelOption[]> {
   const cleanKey = sanitizeApiKey(apiKey);
   if (!cleanKey) {
     throw new GeminiApiError('Devam etmek için kendi Gemini API anahtarını gir.');
+  }
+
+  if (!forceRefresh) {
+    const cached = modelListCache.get(cleanKey);
+    if (cached && cached.expiresAt > Date.now() && cached.models.length > 0) {
+      return cached.models;
+    }
   }
 
   try {
@@ -280,6 +329,13 @@ export async function listAvailableGeminiModels(
       if (unique.length >= 8) break;
     }
 
+    if (unique.length > 0) {
+      modelListCache.set(cleanKey, {
+        models: unique,
+        expiresAt: Date.now() + MODEL_CACHE_TTL_MS,
+      });
+    }
+
     return unique;
   } catch (error) {
     throw formatNetworkError(error, 'model listesi', signal);
@@ -292,17 +348,14 @@ function extractTextFromGenerateContent(payload: GenerateContentResponse): strin
   return parts
     .filter((part) => !part.thought && typeof part.text === 'string')
     .map((part) => part.text ?? '')
-    .join('')
-    .trim();
+    .join('');
 }
 
-async function callGenerateContent(
+function buildGenerateContentBody(
   request: GeminiRequest,
   modelId: string,
-  timeoutMs = REQUEST_TIMEOUT_MS,
-): Promise<GeminiReply> {
-  const cleanKey = sanitizeApiKey(request.apiKey);
-
+  includeThinking: boolean,
+): Record<string, unknown> {
   const contents = [
     ...(request.history ?? []).map((turn) => ({
       role: turn.role,
@@ -329,9 +382,27 @@ async function callGenerateContent(
   if (typeof request.maxOutputTokens === 'number') {
     generationConfig.maxOutputTokens = request.maxOutputTokens;
   }
+  if (includeThinking && !thinkingUnsupportedModels.has(modelId)) {
+    const thinkingConfig = buildThinkingConfig(modelId, request.thinkingMode ?? 'off');
+    if (thinkingConfig) {
+      generationConfig.thinkingConfig = thinkingConfig;
+    }
+  }
   if (Object.keys(generationConfig).length > 0) {
     body.generationConfig = generationConfig;
   }
+
+  return body;
+}
+
+async function callGenerateContent(
+  request: GeminiRequest,
+  modelId: string,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+  includeThinking = true,
+): Promise<GeminiReply> {
+  const cleanKey = sanitizeApiKey(request.apiKey);
+  const body = buildGenerateContentBody(request, modelId, includeThinking);
 
   try {
     const response = await fetchWithTimeout(
@@ -351,13 +422,18 @@ async function callGenerateContent(
 
     const payload = (await response.json().catch(() => ({}))) as GenerateContentResponse;
     if (!response.ok) {
+      const rawMessage = payload.error?.message ?? '';
+      if (includeThinking && isThinkingConfigError(response.status, rawMessage)) {
+        thinkingUnsupportedModels.add(modelId);
+        return callGenerateContent(request, modelId, timeoutMs, false);
+      }
       throw new GeminiApiError(
-        formatFriendlyError(response.status, payload.error?.message, cleanKey),
+        formatFriendlyError(response.status, rawMessage, cleanKey),
         response.status,
       );
     }
 
-    const text = extractTextFromGenerateContent(payload);
+    const text = extractTextFromGenerateContent(payload).trim();
     if (!text) {
       const reason = payload.promptFeedback?.blockReason ?? payload.candidates?.[0]?.finishReason;
       throw new GeminiApiError(
@@ -373,6 +449,193 @@ async function callGenerateContent(
   }
 }
 
+function callStreamGenerateContent(
+  request: GeminiRequest,
+  modelId: string,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+  includeThinking = true,
+): Promise<GeminiReply> {
+  const cleanKey = sanitizeApiKey(request.apiKey);
+  const body = buildGenerateContentBody(request, modelId, includeThinking);
+  const onChunk = request.onChunk;
+
+  return new Promise<GeminiReply>((resolve, reject) => {
+    if (request.signal?.aborted) {
+      reject(new GeminiApiError('İstek iptal edildi.'));
+      return;
+    }
+
+    const xhr = new XMLHttpRequest();
+    let settled = false;
+    let processedLength = 0;
+    let lineBuffer = '';
+    let accumulated = '';
+    let lastReason: string | undefined;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    let onAbort: (() => void) | undefined;
+
+    const cleanup = () => {
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+      if (onAbort && request.signal && typeof request.signal.removeEventListener === 'function') {
+        try {
+          request.signal.removeEventListener('abort', onAbort);
+        } catch {
+          // Yoksay.
+        }
+      }
+    };
+
+    const fail = (error: GeminiApiError) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(error);
+    };
+
+    const processLine = (rawLine: string) => {
+      const line = rawLine.trim();
+      if (!line.startsWith('data:')) return;
+      const dataStr = line.slice(5).trim();
+      if (!dataStr || dataStr === '[DONE]') return;
+      try {
+        const chunk = JSON.parse(dataStr) as GenerateContentResponse;
+        const chunkReason = chunk.promptFeedback?.blockReason ?? chunk.candidates?.[0]?.finishReason;
+        if (chunkReason) lastReason = chunkReason;
+        const piece = extractTextFromGenerateContent(chunk);
+        if (piece) {
+          accumulated += piece;
+          onChunk?.(accumulated);
+        }
+      } catch {
+        // Tamamlanmamış veya JSON dışı satırı yoksay.
+      }
+    };
+
+    const consumeIncremental = (flush = false) => {
+      const fullText = xhr.responseText ?? '';
+      if (fullText.length > processedLength) {
+        lineBuffer += fullText.slice(processedLength);
+        processedLength = fullText.length;
+        const lines = lineBuffer.split(/\r?\n/);
+        lineBuffer = lines.pop() ?? '';
+        for (const line of lines) {
+          processLine(line);
+        }
+      }
+      if (flush && lineBuffer.trim()) {
+        processLine(lineBuffer);
+        lineBuffer = '';
+      }
+    };
+
+    xhr.open('POST', `${API_BASE}/models/${encodeURIComponent(modelId)}:streamGenerateContent?alt=sse`, true);
+    xhr.setRequestHeader('Accept', 'text/event-stream');
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.setRequestHeader('x-goog-api-key', cleanKey);
+
+    xhr.onprogress = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        consumeIncremental(false);
+      }
+    };
+
+    xhr.onload = () => {
+      if (settled) return;
+      if (xhr.status < 200 || xhr.status >= 300) {
+        let rawMessage = '';
+        try {
+          const parsed = JSON.parse(xhr.responseText || '{}') as GenerateContentResponse;
+          rawMessage = parsed.error?.message ?? '';
+        } catch {
+          rawMessage = (xhr.responseText ?? '').slice(0, 220);
+        }
+        if (includeThinking && isThinkingConfigError(xhr.status, rawMessage)) {
+          settled = true;
+          cleanup();
+          thinkingUnsupportedModels.add(modelId);
+          callStreamGenerateContent(request, modelId, timeoutMs, false).then(resolve, reject);
+          return;
+        }
+        fail(new GeminiApiError(formatFriendlyError(xhr.status, rawMessage, cleanKey), xhr.status));
+        return;
+      }
+
+      consumeIncremental(true);
+      const finalText = accumulated.trim();
+      if (!finalText) {
+        fail(
+          new GeminiApiError(
+            lastReason
+              ? `Gemini yanıt üretemedi (${lastReason}). Sorunu farklı şekilde yazıp tekrar dene.`
+              : 'Gemini boş bir yanıt döndürdü. Sorunu biraz daha açık yazıp tekrar dene.',
+          ),
+        );
+        return;
+      }
+
+      settled = true;
+      cleanup();
+      resolve({ text: finalText, model: modelId });
+    };
+
+    xhr.onerror = () => {
+      if (settled) return;
+      // Akıştan henüz hiç metin gelmediyse normal tekil isteğe güvenli düşüş yap.
+      if (!accumulated && !request.signal?.aborted) {
+        settled = true;
+        cleanup();
+        callGenerateContent(request, modelId, timeoutMs, includeThinking).then(resolve, reject);
+        return;
+      }
+      fail(new GeminiApiError(`Gemini sunucusuna bağlanılamadı (${modelId}). İnternet bağlantını kontrol et.`));
+    };
+
+    xhr.onabort = () => {
+      fail(
+        request.signal?.aborted
+          ? new GeminiApiError('İstek iptal edildi.')
+          : new GeminiApiError(`İstek zaman aşımına uğradı (${modelId}). İnternet bağlantını kontrol edip tekrar dene.`),
+      );
+    };
+
+    timeoutId = setTimeout(() => {
+      if (!settled) {
+        xhr.abort();
+      }
+    }, timeoutMs);
+
+    if (request.signal && typeof request.signal.addEventListener === 'function') {
+      onAbort = () => {
+        if (!settled) xhr.abort();
+      };
+      try {
+        request.signal.addEventListener('abort', onAbort);
+      } catch {
+        // Yoksay.
+      }
+    }
+
+    try {
+      xhr.send(JSON.stringify(body));
+    } catch {
+      if (!accumulated) {
+        settled = true;
+        cleanup();
+        callGenerateContent(request, modelId, timeoutMs, includeThinking).then(resolve, reject);
+        return;
+      }
+      fail(new GeminiApiError(`Gemini sunucusuna bağlanılamadı (${modelId}).`));
+    }
+  });
+}
+
+async function runModelCall(request: GeminiRequest, modelId: string): Promise<GeminiReply> {
+  if (request.onChunk && typeof XMLHttpRequest === 'function') {
+    return callStreamGenerateContent(request, modelId);
+  }
+  return callGenerateContent(request, modelId);
+}
+
 const RETRYABLE_STATUSES = new Set([404, 429, 500, 502, 503, 504]);
 
 export async function createGeminiInteraction(request: GeminiRequest): Promise<GeminiReply> {
@@ -381,7 +644,8 @@ export async function createGeminiInteraction(request: GeminiRequest): Promise<G
     throw new GeminiApiError('Devam etmek için Ayarlar ekranından kendi Gemini API anahtarını ekle.');
   }
 
-  let availableCache: GeminiModelOption[] | null = null;
+  let availableCache: GeminiModelOption[] | null =
+    request.cachedModels && request.cachedModels.length > 0 ? request.cachedModels : null;
   const loadAvailable = async () => {
     if (availableCache !== null) return availableCache;
     availableCache = await listAvailableGeminiModels(cleanKey, request.signal).catch(() => []);
@@ -390,7 +654,13 @@ export async function createGeminiInteraction(request: GeminiRequest): Promise<G
 
   let targetModel = request.model.trim();
   if (!targetModel || targetModel === 'auto') {
-    const available = await loadAvailable();
+    const memCached = modelListCache.get(cleanKey);
+    const available =
+      request.cachedModels && request.cachedModels.length > 0
+        ? request.cachedModels
+        : memCached && memCached.expiresAt > Date.now() && memCached.models.length > 0
+          ? memCached.models
+          : await loadAvailable();
     if (available.length === 0) {
       throw new GeminiApiError('Bu API anahtarı için kullanılabilir bir Gemini metin modeli bulunamadı.');
     }
@@ -398,7 +668,7 @@ export async function createGeminiInteraction(request: GeminiRequest): Promise<G
   }
 
   try {
-    return await callGenerateContent({ ...request, apiKey: cleanKey }, targetModel);
+    return await runModelCall({ ...request, apiKey: cleanKey }, targetModel);
   } catch (error) {
     const retryable =
       error instanceof GeminiApiError &&
@@ -420,7 +690,7 @@ export async function createGeminiInteraction(request: GeminiRequest): Promise<G
     let lastError: unknown = error;
     for (const fallbackModel of fallbacks) {
       try {
-        return await callGenerateContent({ ...request, apiKey: cleanKey }, fallbackModel);
+        return await runModelCall({ ...request, apiKey: cleanKey }, fallbackModel);
       } catch (nextError) {
         lastError = nextError;
         if (nextError instanceof GeminiApiError && isInvalidApiKeyMessage(nextError.message)) {
@@ -439,7 +709,7 @@ export async function testGeminiConnection(
 ): Promise<{ model: string; models: GeminiModelOption[]; reply: string }> {
   const cleanKey = sanitizeApiKey(apiKey);
   // 1. Model listesi çağrısı API anahtarını doğrudan doğrular ve hesaptaki canlı modelleri döner.
-  const models = await listAvailableGeminiModels(cleanKey);
+  const models = await listAvailableGeminiModels(cleanKey, undefined, true);
   if (models.length === 0) {
     throw new GeminiApiError('Bu API anahtarı için kullanılabilir bir Gemini metin modeli bulunamadı.');
   }
@@ -449,17 +719,18 @@ export async function testGeminiConnection(
       ? preferredModel
       : models[0].id;
 
-  // 2. Kısa bir yanıt testi yap; model listesi zaten doğrulandığı için yalnızca hızlı yanıt kontrolü uygula.
+  // 2. Kısa ve thinking kapalı yanıt testi yap.
   try {
     const result = await callGenerateContent(
       {
         apiKey: cleanKey,
         model: chosen,
         input: 'Tamam yaz.',
-        maxOutputTokens: 32,
+        maxOutputTokens: 16,
+        thinkingMode: 'off',
       },
       chosen,
-      30_000,
+      15_000,
     );
     return {
       model: result.model,
@@ -467,7 +738,6 @@ export async function testGeminiConnection(
       reply: result.text,
     };
   } catch (error) {
-    // Anahtar/kota/yetki hatası ise kullanıcıya bildir; sadece ilk ping yavaş kaldıysa doğrulanmış modelle bağlan.
     if (error instanceof GeminiApiError && error.status !== undefined) {
       throw error;
     }

@@ -11,6 +11,66 @@ const seedByNormalizedId = new Map(
   seeds.map((item) => [item.id.toLowerCase().replace(/[^a-z0-9]/g, ''), item]),
 );
 
+export type InterviewStepKey = 'goal' | 'level' | 'schedule' | 'equipment' | 'focus';
+
+export type LocalInterviewStep = {
+  key: InterviewStepKey;
+  question: string;
+  quickReplies: readonly string[];
+};
+
+export const PROGRAM_INTERVIEW_STEPS: readonly LocalInterviewStep[] = [
+  {
+    key: 'goal',
+    question: 'Harika, sana özel programını birlikte hazırlayalım! Ana hedefin nedir?',
+    quickReplies: [
+      'Kas geliştirme',
+      'Yağ yakımı & sıkılaşma',
+      'Güç artışı',
+      'Genel fitness & kondisyon',
+    ],
+  },
+  {
+    key: 'level',
+    question: 'Antrenman deneyim seviyen nedir?',
+    quickReplies: [
+      'Yeni başlayan (0–6 ay)',
+      'Orta seviye (6 ay–2 yıl)',
+      'İleri seviye (2+ yıl)',
+    ],
+  },
+  {
+    key: 'schedule',
+    question: 'Haftada kaç gün ve seans başına ortalama kaç dakika ayırabilirsin?',
+    quickReplies: [
+      'Haftada 3 gün · 45 dk',
+      'Haftada 4 gün · 60 dk',
+      'Haftada 5 gün · 60 dk',
+      'Haftada 2 gün · 40 dk',
+    ],
+  },
+  {
+    key: 'equipment',
+    question: 'Hangi ekipmanlara veya antrenman ortamına sahipsin?',
+    quickReplies: [
+      'Tam spor salonu',
+      'Evde dambıl + sehpa',
+      'Evde sadece vücut ağırlığı',
+      'Direnç bandı + barfiks barı',
+    ],
+  },
+  {
+    key: 'focus',
+    question: 'Varsa ağrı/sakatlık durumun veya özellikle odaklanmak istediğin bölge var mı?',
+    quickReplies: [
+      'Sakatlığım yok, dengeli olsun',
+      'Bel/sırt hassasiyeti var',
+      'Diz hassasiyeti var',
+      'Omuz/üst vücut odaklı',
+    ],
+  },
+] as const;
+
 export type AiProgramExercise = {
   exerciseId: string;
   sets: number;
@@ -47,48 +107,218 @@ export type ProgramInterviewTurn =
       quickReplies: string[];
     };
 
-let cachedCatalogText: string | null = null;
+const filteredCatalogCache = new Map<string, string>();
 
-function buildCompactCatalogList(): string {
-  if (cachedCatalogText) return cachedCatalogText;
-  // Token sayısını yarıya indirmek için yalnızca id, Türkçe ad ve ekipman bilgisini ekle.
-  cachedCatalogText = seeds
+const BODY_PART_ORDER = [
+  'upper_legs',
+  'back',
+  'chest',
+  'shoulders',
+  'upper_arms',
+  'core',
+  'full_body',
+  'lower_legs',
+  'lower_arms',
+] as const;
+
+const SHORT_EQ_MAP: Record<string, string> = {
+  dumbbell: 'db',
+  barbell: 'bb',
+  kettlebell: 'kb',
+  cable: 'cb',
+  ez_bar: 'ez',
+  flat_bench: 'bn',
+  pull_up_bar: 'pb',
+  resistance_band: 'rb',
+  loop_band: 'lb',
+  smith_machine: 'sm',
+  suspension_trainer: 'tx',
+  rings: 'rg',
+};
+
+function shortEqLabel(equipment: string[]): string {
+  if (!equipment.length) return 'bw';
+  return equipment
+    .slice(0, 2)
+    .map((item) => SHORT_EQ_MAP[item] ?? item.replace(/_machine$/, '').slice(0, 6))
+    .join(',');
+}
+
+function resolveEquipmentFilter(equipmentText?: string): {
+  mode: 'bodyweight' | 'subset' | 'gym';
+  allowed: Set<string>;
+} {
+  const lower = (equipmentText ?? '').toLocaleLowerCase('tr-TR');
+  const mentionsGym = /spor salonu|tam salon|\bgym\b|makine|kablo|cable|smith/.test(lower);
+  const mentionsDumbbell = /dambıl|dambil|dumbbell/.test(lower);
+  const mentionsBand = /bant|band|lastik/.test(lower);
+  const mentionsBar = /barfiks|pull.?up/.test(lower);
+  const mentionsBench = /sehpa|bench/.test(lower);
+  const mentionsKettlebell = /kettlebell|girya/.test(lower);
+  const mentionsBarbell = /halter|barbell|\bbar\b/.test(lower) && !mentionsBar;
+  const mentionsBodyOnly = /ekipmansız|ekipmansiz|vücut ağırlığı|vucut agirligi|evde sadece|hiçbiri/.test(lower);
+
+  if (!lower.trim() || mentionsGym || mentionsBarbell) {
+    return { mode: 'gym', allowed: new Set() };
+  }
+
+  if (mentionsBodyOnly && !mentionsDumbbell && !mentionsBand && !mentionsBar && !mentionsKettlebell) {
+    return { mode: 'bodyweight', allowed: new Set() };
+  }
+
+  const allowed = new Set<string>();
+  if (mentionsDumbbell) allowed.add('dumbbell');
+  if (mentionsBench) allowed.add('flat_bench');
+  if (mentionsBand) {
+    allowed.add('resistance_band');
+    allowed.add('loop_band');
+  }
+  if (mentionsBar) allowed.add('pull_up_bar');
+  if (mentionsKettlebell) allowed.add('kettlebell');
+
+  if (allowed.size === 0) {
+    return { mode: 'gym', allowed: new Set() };
+  }
+  return { mode: 'subset', allowed };
+}
+
+function selectBalancedExercises(pool: ExerciseSeed[], maxCount: number): ExerciseSeed[] {
+  if (pool.length <= maxCount) return pool;
+
+  const buckets = new Map<string, ExerciseSeed[]>();
+  for (const bp of BODY_PART_ORDER) {
+    buckets.set(bp, []);
+  }
+  const other: ExerciseSeed[] = [];
+
+  for (const item of pool) {
+    const bucket = buckets.get(item.bodyPart);
+    if (bucket) {
+      bucket.push(item);
+    } else {
+      other.push(item);
+    }
+  }
+
+  // Her bölge içinde bileşik ve popüler hareketleri öncelemek için zorluk/ekipman çeşitliliğiyle sırala.
+  for (const bucket of buckets.values()) {
+    bucket.sort((a, b) => {
+      const score = (e: ExerciseSeed) => {
+        let v = 0;
+        if (e.equipment.length === 0) v += 3;
+        if (e.equipment.some((eq) => ['barbell', 'dumbbell', 'cable', 'pull_up_bar', 'kettlebell'].includes(eq))) v += 4;
+        if (e.difficulty === 'beginner') v += 2;
+        if (e.difficulty === 'intermediate') v += 1;
+        return v;
+      };
+      return score(b) - score(a) || a.id.localeCompare(b.id);
+    });
+  }
+
+  const selected: ExerciseSeed[] = [];
+  const allBuckets = [...BODY_PART_ORDER.map((bp) => buckets.get(bp) ?? []), other].filter(
+    (list) => list.length > 0,
+  );
+  let cursor = 0;
+  while (selected.length < maxCount) {
+    let added = false;
+    for (const bucket of allBuckets) {
+      if (cursor < bucket.length && selected.length < maxCount) {
+        selected.push(bucket[cursor]);
+        added = true;
+      }
+    }
+    if (!added) break;
+    cursor += 1;
+  }
+
+  return selected;
+}
+
+export function buildFilteredCatalogList(equipmentText?: string, maxCount = 150): string {
+  const filter = resolveEquipmentFilter(equipmentText);
+  const cacheKey = `${filter.mode}|${[...filter.allowed].sort().join(',')}|${maxCount}`;
+  const cached = filteredCatalogCache.get(cacheKey);
+  if (cached) return cached;
+
+  let pool: ExerciseSeed[];
+  if (filter.mode === 'bodyweight') {
+    pool = seeds.filter((exercise) => exercise.equipment.length === 0);
+  } else if (filter.mode === 'subset') {
+    pool = seeds.filter(
+      (exercise) =>
+        exercise.equipment.length === 0 ||
+        exercise.equipment.every((eq) => filter.allowed.has(eq)),
+    );
+  } else {
+    pool = [...seeds];
+  }
+
+  const chosen = selectBalancedExercises(pool, maxCount);
+  const compact = chosen
     .map((exercise) => {
       const trName = exerciseName(exercise);
-      const eq = exercise.equipment.length ? exercise.equipment.join(',') : 'vucut';
-      return `${exercise.id}|${trName}|${eq}`;
+      if (filter.mode === 'bodyweight') {
+        return `${exercise.id}|${trName}`;
+      }
+      return `${exercise.id}|${trName}|${shortEqLabel(exercise.equipment)}`;
     })
     .join('\n');
-  return cachedCatalogText;
+
+  filteredCatalogCache.set(cacheKey, compact);
+  return compact;
+}
+
+export function buildProgramPromptFromAnswers(
+  answers: Partial<Record<InterviewStepKey, string>>,
+  extraRequest?: string,
+): string {
+  const lines = [
+    'Aşağıdaki bilgilere göre hemen kişisel haftalık antrenman programını status: "program" ile oluştur:',
+  ];
+  if (answers.goal) lines.push(`- Hedef: ${answers.goal}`);
+  if (answers.level) lines.push(`- Seviye: ${answers.level}`);
+  if (answers.schedule) lines.push(`- Gün ve süre: ${answers.schedule}`);
+  if (answers.equipment) lines.push(`- Ekipman / ortam: ${answers.equipment}`);
+  if (answers.focus) lines.push(`- Odak / hassasiyet: ${answers.focus}`);
+  if (extraRequest?.trim()) lines.push(`- Ek not: ${extraRequest.trim()}`);
+  return lines.join('\n');
+}
+
+export function summarizeProgramForRevision(program: AiGeneratedProgram): string {
+  const lines = [`Mevcut program: ${program.name}`];
+  program.days.forEach((day, idx) => {
+    const items = day.exercises
+      .map((ex) => {
+        const amount = ex.durationSeconds ? `${ex.durationSeconds}sn` : `${ex.reps}`;
+        return `${ex.exerciseId} (${ex.sets}x${amount}, din:${ex.restSeconds}sn)`;
+      })
+      .join(', ');
+    lines.push(`${idx + 1}. Gün - ${day.name}: ${items}`);
+  });
+  return lines.join('\n');
 }
 
 export function buildProgramInterviewInstruction(
-  options: { userContextSummary?: string; includeCatalog?: boolean } = {},
+  options: { userContextSummary?: string; includeCatalog?: boolean; equipmentHint?: string } = {},
 ): string {
-  const { userContextSummary, includeCatalog = true } = options;
+  const { userContextSummary, includeCatalog = true, equipmentHint } = options;
   const parts = [
     'Sen FORMA fitness uygulamasının kişiselleştirilmiş antrenman programı oluşturan yapay zeka koçusun.',
-    'Görevin: Kullanıcıya adım adım kısa, net Türkçe sorular sorarak ihtiyacını anlamak ve yeterli bilgiyi topladığında FORMA kataloğundaki GERÇEK hareket ID\'leriyle dengeli bir haftalık antrenman programı üretmek.',
+    'Görevin: Kullanıcının verdiği bilgilere göre FORMA kataloğundaki GERÇEK hareket ID\'leriyle dengeli, kanıta dayalı bir haftalık antrenman programı üretmek (status: "program").',
     '',
-    'SORU-CEVAP KURALLARI:',
-    '- Her turda SADECE 1 kısa ve anlaşılır soru sor (status: "question").',
-    '- Toplam 4 ila 5 kısa soruda şu bilgileri topla: (1) Ana hedef, (2) Deneyim seviyesi, (3) Haftada kaç gün ve seans başına kaç dakika, (4) Mevcut ekipmanlar / ortam (evde ekipmansız, dambıl, direnç bandı, tam spor salonu vb.), (5) Varsa ağrı/sakatlık veya özellikle odaklanmak istediği bölge.',
-    '- Kullanıcı ilk mesajında bazı bilgileri zaten verdiyse onları tekrar sorma, doğrudan eksik bilgiye geç.',
-    '- Her soruda kullanıcının tek dokunuşla seçebileceği 3 ila 5 kısa Türkçe quick_replies seçeneği ver.',
-    '- Tüm bilgiler toplandığında (veya kullanıcı "şimdi oluştur" dediğinde) status: "program" döndür.',
-    '- Program oluşturulduktan sonra kullanıcı değişiklik isterse (ör. "2. günü değiştir", "squat yerine başka hareket koy", "4 güne çıkar"), güncellenmiş programı yine status: "program" ile döndür.',
-    '',
-    'PROGRAM KURALLARI (ÇOK ÖNEMLİ — KANITA DAYALI):',
+    'PROGRAM KURALLARI:',
     '- Programdaki HER exercise_id değeri mutlaka aşağıdaki KATALOG listesindeki ilk sütunda (| öncesi) yer alan birebir ID olmalıdır. Asla listede olmayan ID uydurma.',
     '- Kullanıcının sahip olmadığı ekipmanı gerektiren hareketleri seçme.',
-    '- Kullanıcının ağrı/sakatlık belirttiği eklemi aşırı zorlayacak hareketlerden kaçın; not kısmında güvenli form uyarısı yaz.',
-    '- İtiş/çekiş dengesini (göğüs-omuz itişi vs sırt-arka omuz çekişi) ve alt/üst vücut dengesini koru.',
-    '- Her gün çok eklemli bileşik hareketleri başa, izolasyon/merkez hareketlerini sona yerleştir.',
-    '- Haftalık kas grubu etkili hacmini başlangıç için 6–12, orta/ileri için 12–18 set civarında tut; 20 seti aşan gereksiz hacimden kaçın.',
-    '- Dinlenme süreleri: bileşik kuvvet hareketlerinde 90–150 sn, izolasyon ve merkez hareketlerinde 60–90 sn olsun (60 sn altına düşme).',
-    '- Gün sayısı 1 ile 6 arasında, her günde 4 ile 7 arası dengeli hareket olsun (aynı günde aynı exercise_id tekrar etmesin).',
-    '- Süreli hareketler (plank, hold, carry, koşu vb.) için duration_seconds kullan (örn. 30-60) ve reps değerini 0 yap; tekrarlı hareketlerde reps kullan (örn. 6-15) ve duration_seconds değerini 0 yap.',
-    '- Tüm gün adları, program adı, özet (RIR/ısınma/ilerleme ipucu dahil) ve hareket notları akıcı Türkçe olsun.',
+    '- Kullanıcının ağrı/sakatlık belirttiği eklemi zorlayacak hareketlerden kaçın; note alanında güvenli form uyarısı ver.',
+    '- İtiş/çekiş ve alt/üst vücut dengesini koru. Bileşik hareketleri başa, izolasyon/merkez hareketlerini sona koy.',
+    '- Haftalık kas grubu hacmini yeni başlayan için 6–12, orta/ileri için 12–18 set civarında tut; 20 seti aşma.',
+    '- Dinlenme: bileşiklerde 90–150 sn, izolasyon/merkezde 60–90 sn.',
+    '- Gün sayısı 1 ile 6 arasında, her günde 4 ile 6 hareket olsun (aynı günde aynı exercise_id tekrar etmesin).',
+    '- Süreli hareketlerde duration_seconds kullan ve reps=0 yap; tekrarlılarda reps kullan ve duration_seconds=0 yap.',
+    '- message, program adı, özet (kısa RIR/ısınma ipucu) ve notlar kısa, akıcı Türkçe olsun.',
+    '- Kullanıcı revizyon isterse güncellenmiş tüm programı yine status: "program" ile döndür.',
+    '- 3–4 kısa Türkçe quick_replies revizyon önerisi ver (ör. "Daha hafif yap", "Süreyi kısalt", "Farklı alternatifler öner").',
   ];
 
   if (userContextSummary) {
@@ -98,13 +328,8 @@ export function buildProgramInterviewInstruction(
   if (includeCatalog) {
     parts.push(
       '',
-      'KATALOG (format: id|türkçe_ad|ekipman):',
-      buildCompactCatalogList(),
-    );
-  } else {
-    parts.push(
-      '',
-      'Şu an mülakatın ilk adımlarındasın. Sadece status: "question" ile sıradaki kısa soruyu ve quick_replies seçeneklerini döndür; henüz program üretme.',
+      'KATALOG (id|ad veya id|ad|ekipman):',
+      buildFilteredCatalogList(equipmentHint),
     );
   }
 
@@ -120,11 +345,11 @@ export const PROGRAM_INTERVIEW_RESPONSE_FORMAT: GeminiResponseFormat = {
       status: {
         type: 'string',
         enum: ['question', 'program'],
-        description: 'Bilgi toplarken "question", program hazırken "program".',
+        description: 'Program hazırken "program".',
       },
       message: {
         type: 'string',
-        description: 'Kullanıcıya gösterilecek kısa Türkçe soru veya program açıklaması.',
+        description: 'Kullanıcıya gösterilecek kısa Türkçe açıklama.',
       },
       step: {
         type: 'integer',
@@ -132,7 +357,7 @@ export const PROGRAM_INTERVIEW_RESPONSE_FORMAT: GeminiResponseFormat = {
       },
       total_steps: {
         type: 'integer',
-        description: 'Toplam planlanan soru sayısı (genellikle 5).',
+        description: 'Toplam planlanan soru sayısı (5).',
       },
       quick_replies: {
         type: 'array',
