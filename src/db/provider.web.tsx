@@ -1,3 +1,4 @@
+import { applyWorkspaceSnapshotToTx, type ApplySnapshotMode, type WorkspaceSnapshot } from '../auth/backup';
 import type { Draft } from '../data/planner';
 import { insertDraft } from './insertDraft';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
@@ -10,7 +11,7 @@ type Props = {
   children: ReactNode;
   useSuspense?: boolean;
 };
-type Method = 'getAllAsync' | 'getFirstAsync' | 'runAsync' | 'saveDraft';
+type Method = 'getAllAsync' | 'getFirstAsync' | 'runAsync' | 'saveDraft' | 'applyWorkspaceSnapshot';
 type Request = { method: Method; args: unknown[]; id: string };
 // Lazy routes and already mounted providers must use the same context after Fast Refresh.
 // The lock and channel also live until page unload, so reuse their owner across module reloads.
@@ -56,12 +57,17 @@ function connect({ databaseName, onInit }: Props) {
     queue = queue.then(run, run);
   }
   async function perform({ method, args, id }: Request, own: boolean) {
-    if (!local || !['getAllAsync', 'getFirstAsync', 'runAsync', 'saveDraft'].includes(method)) return;
+    if (!local || !['getAllAsync', 'getFirstAsync', 'runAsync', 'saveDraft', 'applyWorkspaceSnapshot'].includes(method)) return;
     let result, error;
     try {
       if (method === 'saveDraft') {
         const connection = local;
         await connection.withTransactionAsync(() => insertDraft(connection, args[0] as Draft));
+      } else if (method === 'applyWorkspaceSnapshot') {
+        const connection = local;
+        await connection.withTransactionAsync(() =>
+          applyWorkspaceSnapshotToTx(connection, args[0] as WorkspaceSnapshot, (args[1] as ApplySnapshotMode | undefined) ?? 'replace'),
+        );
       } else {
         result = await Reflect.apply(local[method], local, args);
       }
@@ -84,6 +90,7 @@ function connect({ databaseName, onInit }: Props) {
   });
   const db = {
     saveDraft: call('saveDraft'),
+    applyWorkspaceSnapshot: call('applyWorkspaceSnapshot'),
     getAllAsync: call('getAllAsync'), getFirstAsync: call('getFirstAsync'), runAsync: call('runAsync'),
   } as unknown as SQLiteDatabase;
   function ready() {
@@ -157,4 +164,16 @@ export function useSQLiteContext() {
 
 export function saveDraft(db: SQLiteDatabase, draft: Draft) {
   return (db as SQLiteDatabase & { saveDraft: (draft: Draft) => Promise<void> }).saveDraft(draft);
+}
+
+export function applyWorkspaceSnapshot(
+  db: SQLiteDatabase,
+  snapshot: WorkspaceSnapshot,
+  mode: ApplySnapshotMode = 'replace',
+) {
+  return (
+    db as SQLiteDatabase & {
+      applyWorkspaceSnapshot: (snapshot: WorkspaceSnapshot, mode?: ApplySnapshotMode) => Promise<void>;
+    }
+  ).applyWorkspaceSnapshot(snapshot, mode);
 }

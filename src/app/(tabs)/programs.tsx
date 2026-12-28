@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSQLiteContext } from '@/db/provider';
 
+import { ResumeBanner } from '@/components/ResumeBanner';
 import { createProgram, getPrograms, type TrainingProgram } from '@/db/database';
 import { colors, radius } from '@/theme';
 
@@ -28,6 +29,7 @@ export default function ProgramsScreen() {
         <Text style={styles.eyebrow}>ANTRENMANINI PLANLA</Text>
         <Text style={styles.title}>Programlar</Text>
         <Text style={styles.subtitle}>Haftana uygun günleri ve hareketleri oluştur.</Text>
+        <ResumeBanner compact />
         <Link href="/planner" asChild>
           <Pressable style={styles.programCard}>
             <View style={styles.programCopy}>

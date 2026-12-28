@@ -1,7 +1,9 @@
 import { useCallback, useState } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { Link, useFocusEffect } from 'expo-router';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '@/auth/provider';
+import { ResumeBanner } from '@/components/ResumeBanner';
 import { useSQLiteContext } from '@/db/provider';
 
 import { ExerciseCard } from '@/components/ExerciseCard';
@@ -24,6 +26,8 @@ const visibleMuscles = [...new Set(['calves', ...options.muscles.filter((muscle,
 
 export default function LibraryScreen() {
   const db = useSQLiteContext();
+  const { account } = useAuth();
+  const firstName = account?.fullName.trim().split(/\s+/)[0] ?? '';
   const [filters, setFilters] = useState<ExerciseFilters>({});
   const { search = '', muscle: selectedMuscle = null, equipment: selectedEquipment = null, favoritesOnly = false } = filters;
   const update = (patch: ExerciseFilters) => setFilters(previous => ({ ...previous, ...patch }));
@@ -66,7 +70,16 @@ export default function LibraryScreen() {
       <View style={styles.topline}>
         <View style={styles.brandMark}><Text style={styles.brandMarkText}>F</Text></View>
         <Text style={styles.brand}>FORMA</Text>
-        <Text style={styles.offline}>ÇEVRİMDIŞI</Text>
+        <Link
+          href={account ? '/(tabs)/settings' : { pathname: '/auth', params: { intent: 'link' } }}
+          asChild
+        >
+          <Pressable accessibilityRole="button" style={[styles.accountPill, account && styles.accountPillActive]}>
+            <Text style={[styles.accountPillText, account && styles.accountPillTextActive]} numberOfLines={1}>
+              {account ? `● ${firstName || 'Hesabım'}` : 'Misafir · Hesap aç'}
+            </Text>
+          </Pressable>
+        </Link>
       </View>
       <View style={styles.hero}>
         <View style={styles.heroBadge}><View style={styles.heroDot} /><Text style={styles.heroBadgeText}>HAREKET KÜTÜPHANESİ</Text></View>
@@ -79,6 +92,9 @@ export default function LibraryScreen() {
           </View>
           <Text style={styles.heroArrow}>↗</Text>
         </View>
+      </View>
+      <View style={styles.resumeWrap}>
+        <ResumeBanner />
       </View>
 
       <View style={styles.sectionHeading}>
@@ -200,7 +216,11 @@ const styles = StyleSheet.create({
   brandMark: { alignItems: 'center', backgroundColor: colors.accent, borderRadius: 10, height: 30, justifyContent: 'center', width: 30 },
   brandMarkText: { color: colors.background, fontSize: 18, fontWeight: '900' },
   brand: { color: colors.ink, fontSize: 13, fontWeight: '900', letterSpacing: 2 },
-  offline: { backgroundColor: colors.soft, borderRadius: radius.pill, color: colors.muted, fontSize: 9, fontWeight: '800', letterSpacing: 1, marginLeft: 'auto', overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 6 },
+  accountPill: { backgroundColor: colors.soft, borderColor: colors.line, borderRadius: radius.pill, borderWidth: 1, marginLeft: 'auto', maxWidth: 170, paddingHorizontal: 11, paddingVertical: 6 },
+  accountPillActive: { backgroundColor: 'rgba(198, 243, 107, 0.14)', borderColor: 'rgba(198, 243, 107, 0.4)' },
+  accountPillText: { color: colors.ink, fontSize: 10, fontWeight: '800', letterSpacing: 0.4 },
+  accountPillTextActive: { color: colors.accent },
+  resumeWrap: { marginBottom: 20, marginTop: -8 },
   hero: { backgroundColor: colors.dark, borderRadius: 28, marginBottom: 24, overflow: 'hidden', padding: 22 },
   heroBadge: { alignItems: 'center', alignSelf: 'flex-start', backgroundColor: '#FFFFFF1C', borderRadius: radius.pill, flexDirection: 'row', gap: 7, paddingHorizontal: 10, paddingVertical: 7 },
   heroDot: { backgroundColor: colors.accent, borderRadius: radius.pill, height: 7, width: 7 },

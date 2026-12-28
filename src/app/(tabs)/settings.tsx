@@ -1,8 +1,11 @@
-import { useFocusEffect } from 'expo-router';
+import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { exportCurrentBackup } from '@/auth/auth';
+import { exportBackupToFile, makeBackupFilename, pickBackupFileText } from '@/auth/backupFile';
+import { useAuth } from '@/auth/provider';
 import { testGeminiConnection } from '@/ai/gemini';
 import {
   clearGeminiApiKey,
@@ -31,8 +34,27 @@ function LicenseLink({ label, url }: { label: string; url: string }) {
   );
 }
 
+function initialsOf(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'F';
+  if (parts.length === 1) return parts[0].slice(0, 2).toLocaleUpperCase('tr-TR');
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toLocaleUpperCase('tr-TR');
+}
+
 export default function SettingsScreen() {
   const db = useSQLiteContext();
+  const { account, counts, refresh: refreshAuth, updateProfile, changePassword, signOut, restoreBackup } = useAuth();
+  const [accountNotice, setAccountNotice] = useState<StatusNotice>(null);
+  const [accountBusy, setAccountBusy] = useState(false);
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [profileName, setProfileName] = useState('');
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [currentPw, setCurrentPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [confirmPw, setConfirmPw] = useState('');
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState('');
+
   const [apiKey, setApiKey] = useState('');
   const [savedKey, setSavedKey] = useState('');
   const [model, setModel] = useState(DEFAULT_GEMINI_MODEL);
@@ -53,8 +75,133 @@ export default function SettingsScreen() {
   useFocusEffect(
     useCallback(() => {
       void loadSettings();
-    }, [loadSettings]),
+      void refreshAuth();
+    }, [loadSettings, refreshAuth]),
   );
+
+  const handleSaveProfile = async () => {
+    setAccountBusy(true);
+    setAccountNotice(null);
+    try {
+      await updateProfile(profileName);
+      setEditProfileOpen(false);
+      setAccountNotice({ kind: 'ok', message: 'Profil adı güncellendi.' });
+    } catch (error) {
+      setAccountNotice({
+        kind: 'error',
+        message: error instanceof Error ? error.message : 'Profil güncellenemedi.',
+      });
+    } finally {
+      setAccountBusy(false);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    setAccountBusy(true);
+    setAccountNotice(null);
+    try {
+      await changePassword(currentPw, newPw, confirmPw);
+      setCurrentPw('');
+      setNewPw('');
+      setConfirmPw('');
+      setPasswordOpen(false);
+      setAccountNotice({ kind: 'ok', message: 'Şifreniz güncellendi.' });
+    } catch (error) {
+      setAccountNotice({
+        kind: 'error',
+        message: error instanceof Error ? error.message : 'Şifre değiştirilemedi.',
+      });
+    } finally {
+      setAccountBusy(false);
+    }
+  };
+
+  const handleExportBackup = async () => {
+    setAccountBusy(true);
+    setAccountNotice(null);
+    try {
+      const { json, email } = await exportCurrentBackup(db);
+      const filename = makeBackupFilename(email);
+      const result = await exportBackupToFile(json, filename);
+      setAccountNotice({
+        kind: 'ok',
+        message:
+          result.method === 'download'
+            ? `Yedek dosyası indirildi: ${result.filename}`
+            : `Yedek hazırlandı ve paylaşım penceresi açıldı: ${result.filename}`,
+      });
+    } catch (error) {
+      setAccountNotice({
+        kind: 'error',
+        message: error instanceof Error ? error.message : 'Yedek dışa aktarılamadı.',
+      });
+    } finally {
+      setAccountBusy(false);
+    }
+  };
+
+  const handleImportBackupFile = async () => {
+    setAccountBusy(true);
+    setAccountNotice(null);
+    try {
+      const raw = await pickBackupFileText();
+      if (!raw) {
+        setAccountBusy(false);
+        return;
+      }
+      const result = await restoreBackup(raw);
+      await loadSettings();
+      setAccountNotice({
+        kind: 'ok',
+        message: result.restoredAccount
+          ? `Yedek geri yüklendi (${result.restoredAccount.email}): ${result.counts.programs} program, ${result.counts.sessions} antrenman.`
+          : `Yedek geri yüklendi: ${result.counts.programs} program, ${result.counts.sessions} antrenman.`,
+      });
+    } catch (error) {
+      setAccountNotice({
+        kind: 'error',
+        message: error instanceof Error ? error.message : 'Yedek dosyası geri yüklenemedi.',
+      });
+    } finally {
+      setAccountBusy(false);
+    }
+  };
+
+  const handleImportBackupPaste = async () => {
+    setAccountBusy(true);
+    setAccountNotice(null);
+    try {
+      const result = await restoreBackup(pasteText);
+      setPasteText('');
+      setPasteOpen(false);
+      await loadSettings();
+      setAccountNotice({
+        kind: 'ok',
+        message: result.restoredAccount
+          ? `Yedek geri yüklendi (${result.restoredAccount.email}): ${result.counts.programs} program, ${result.counts.sessions} antrenman.`
+          : `Yedek geri yüklendi: ${result.counts.programs} program, ${result.counts.sessions} antrenman.`,
+      });
+    } catch (error) {
+      setAccountNotice({
+        kind: 'error',
+        message: error instanceof Error ? error.message : 'Yapıştırılan yedek doğrulanamadı.',
+      });
+    } finally {
+      setAccountBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setAccountBusy(true);
+    setAccountNotice(null);
+    try {
+      await signOut();
+      router.replace('/auth');
+    } catch {
+      setAccountNotice({ kind: 'error', message: 'Çıkış yapılırken bir sorun oluştu.' });
+      setAccountBusy(false);
+    }
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -137,6 +284,217 @@ export default function SettingsScreen() {
         </View>
         <Text style={styles.eyebrow}>UYGULAMA</Text>
         <Text style={styles.title}>Ayarlar</Text>
+
+        <View style={styles.aiCard}>
+          <View style={styles.aiHeader}>
+            <View style={styles.accountIdentity}>
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>{account ? initialsOf(account.fullName) : 'M'}</Text>
+              </View>
+              <View style={styles.aiTitleBlock}>
+                <Text style={styles.licenseSource}>HESAP VE YEDEKLEME · YEREL</Text>
+                <Text style={styles.cardTitle}>{account ? account.fullName : 'Misafir modu'}</Text>
+                <Text style={styles.accountEmail}>
+                  {account ? account.email : 'Verilerini korumak ve devam etmek için hesap aç'}
+                </Text>
+              </View>
+            </View>
+            <View style={[styles.badge, account ? styles.badgeActive : styles.badgeIdle]}>
+              <Text style={[styles.badgeText, account ? styles.badgeTextActive : styles.badgeTextIdle]}>
+                {account ? 'Kayıtlı' : 'Misafir'}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.statsBar}>
+            <Text style={styles.statsText}>
+              {counts.programs} program · {counts.sessions} antrenman · {counts.favorites} favori · {counts.notes} not
+            </Text>
+          </View>
+
+          {account ? (
+            <View style={styles.actionsRow}>
+              <Pressable
+                accessibilityRole="button"
+                disabled={accountBusy}
+                onPress={() => {
+                  setProfileName(account.fullName);
+                  setEditProfileOpen((prev) => !prev);
+                  setPasswordOpen(false);
+                }}
+                style={[styles.secondaryButton, accountBusy && styles.disabled]}
+              >
+                <Text style={styles.secondaryButtonText}>Profili düzenle</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={accountBusy}
+                onPress={() => {
+                  setPasswordOpen((prev) => !prev);
+                  setEditProfileOpen(false);
+                }}
+                style={[styles.secondaryButton, accountBusy && styles.disabled]}
+              >
+                <Text style={styles.secondaryButtonText}>Şifre değiştir</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={accountBusy}
+                onPress={() => void handleSignOut()}
+                style={[styles.dangerButton, accountBusy && styles.disabled]}
+              >
+                <Text style={styles.dangerButtonText}>Çıkış yap</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Link href={{ pathname: '/auth', params: { intent: 'link' } }} asChild>
+              <Pressable accessibilityRole="button" style={styles.primaryButton}>
+                <Text style={styles.primaryButtonText}>Hesap oluştur veya giriş yap</Text>
+              </Pressable>
+            </Link>
+          )}
+
+          {account && editProfileOpen ? (
+            <View style={styles.inlineForm}>
+              <Text style={styles.fieldLabel}>Ad Soyad</Text>
+              <TextInput
+                accessibilityLabel="Yeni Ad Soyad"
+                editable={!accountBusy}
+                onChangeText={setProfileName}
+                placeholder="Ad Soyad"
+                placeholderTextColor={colors.muted}
+                style={styles.keyInput}
+                value={profileName}
+              />
+              <Pressable
+                accessibilityRole="button"
+                disabled={accountBusy}
+                onPress={() => void handleSaveProfile()}
+                style={[styles.primaryButton, accountBusy && styles.disabled]}
+              >
+                <Text style={styles.primaryButtonText}>Profili kaydet</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {account && passwordOpen ? (
+            <View style={styles.inlineForm}>
+              <Text style={styles.fieldLabel}>Şifre Değiştir</Text>
+              <TextInput
+                accessibilityLabel="Mevcut şifre"
+                autoCapitalize="none"
+                editable={!accountBusy}
+                onChangeText={setCurrentPw}
+                placeholder="Mevcut şifre"
+                placeholderTextColor={colors.muted}
+                secureTextEntry
+                style={styles.keyInput}
+                value={currentPw}
+              />
+              <TextInput
+                accessibilityLabel="Yeni şifre"
+                autoCapitalize="none"
+                editable={!accountBusy}
+                onChangeText={setNewPw}
+                placeholder="Yeni şifre (en az 6 karakter)"
+                placeholderTextColor={colors.muted}
+                secureTextEntry
+                style={styles.keyInput}
+                value={newPw}
+              />
+              <TextInput
+                accessibilityLabel="Yeni şifre tekrar"
+                autoCapitalize="none"
+                editable={!accountBusy}
+                onChangeText={setConfirmPw}
+                placeholder="Yeni şifre tekrar"
+                placeholderTextColor={colors.muted}
+                secureTextEntry
+                style={styles.keyInput}
+                value={confirmPw}
+              />
+              <Pressable
+                accessibilityRole="button"
+                disabled={accountBusy}
+                onPress={() => void handleChangePassword()}
+                style={[styles.primaryButton, accountBusy && styles.disabled]}
+              >
+                <Text style={styles.primaryButtonText}>Şifreyi güncelle</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          <View style={styles.backupDivider} />
+
+          <Text style={styles.cardBody}>
+            Güncelleme veya cihaz değişikliğinde kaldığın yerden devam etmek için `.json` yedeği alabilir veya geri yükleyebilirsin. Gemini API anahtarın güvenlik nedeniyle yedek dosyasına dahil edilmez.
+          </Text>
+
+          <View style={styles.actionsRow}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={accountBusy}
+              onPress={() => void handleExportBackup()}
+              style={[styles.primaryButton, accountBusy && styles.disabled]}
+            >
+              {accountBusy ? (
+                <ActivityIndicator color={colors.background} size="small" />
+              ) : (
+                <Text style={styles.primaryButtonText}>JSON yedeğini dışa aktar</Text>
+              )}
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              disabled={accountBusy}
+              onPress={() => void handleImportBackupFile()}
+              style={[styles.secondaryButton, accountBusy && styles.disabled]}
+            >
+              <Text style={styles.secondaryButtonText}>Yedekten geri yükle</Text>
+            </Pressable>
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            disabled={accountBusy}
+            onPress={() => setPasteOpen((prev) => !prev)}
+            style={styles.textLinkButton}
+          >
+            <Text style={styles.textLinkText}>
+              {pasteOpen ? 'Metin yapıştırma alanını gizle' : 'Yedek metni yapıştırarak geri yükle'}
+            </Text>
+          </Pressable>
+
+          {pasteOpen ? (
+            <View style={styles.inlineForm}>
+              <TextInput
+                accessibilityLabel="Yedek JSON metni"
+                editable={!accountBusy}
+                multiline
+                onChangeText={setPasteText}
+                placeholder='{"format":"forma-backup",...}'
+                placeholderTextColor={colors.muted}
+                style={styles.pasteInput}
+                value={pasteText}
+              />
+              <Pressable
+                accessibilityRole="button"
+                disabled={accountBusy || !pasteText.trim()}
+                onPress={() => void handleImportBackupPaste()}
+                style={[styles.secondaryButton, (accountBusy || !pasteText.trim()) && styles.disabled]}
+              >
+                <Text style={styles.secondaryButtonText}>Metinden geri yükle</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {accountNotice ? (
+            <View style={[styles.noticeBox, accountNotice.kind === 'ok' ? styles.noticeOk : styles.noticeError]}>
+              <Text style={accountNotice.kind === 'ok' ? styles.noticeOkText : styles.noticeErrorText}>
+                {accountNotice.message}
+              </Text>
+            </View>
+          ) : null}
+        </View>
 
         <View style={styles.aiCard}>
           <View style={styles.aiHeader}>
@@ -285,7 +643,7 @@ export default function SettingsScreen() {
           <Text style={styles.offlineIcon}>◉</Text>
           <View style={styles.offlineCopy}>
             <Text style={[styles.cardTitle, styles.offlineCardTitle]}>Verilerin bu cihazda</Text>
-            <Text style={styles.cardBody}>Egzersiz kütüphanesi, programların ve geçmişin çevrimdışı çalışır. Hesap gerekmez; yalnızca Koç sekmesini kullandığında mesajların kendi anahtarınla Gemini&apos;ye iletilir.</Text>
+            <Text style={styles.cardBody}>Egzersiz kütüphanesi, yerel hesabın, programların ve geçmişin çevrimdışı çalışır. İstersen JSON yedeği alıp başka cihaza veya yeni kuruluma taşıyabilirsin; Koç sekmesini kullandığında mesajların kendi anahtarınla Gemini&apos;ye iletilir.</Text>
           </View>
         </View>
 
@@ -325,7 +683,7 @@ export default function SettingsScreen() {
 
         <View style={styles.aboutCard}>
           <Text style={styles.sectionTitle}>Uygulama bilgisi</Text>
-          <View style={styles.aboutRow}><Text style={styles.aboutLabel}>Sürüm</Text><Text style={styles.aboutValue}>1.0.0 · MVP</Text></View>
+          <View style={styles.aboutRow}><Text style={styles.aboutLabel}>Sürüm</Text><Text style={styles.aboutValue}>1.1.0</Text></View>
           <View style={styles.aboutRow}><Text style={styles.aboutLabel}>Veri saklama</Text><Text style={styles.aboutValue}>Bu cihazda · SQLite</Text></View>
           <View style={styles.aboutRow}><Text style={styles.aboutLabel}>Yapay Zeka</Text><Text style={styles.aboutValue}>{isConnected ? `Gemini · ${model === 'auto' ? 'Otomatik' : model}` : 'İsteğe bağlı · Kendi anahtarın'}</Text></View>
           <Text style={styles.aboutNote}>Egzersiz kataloğu ve görseller uygulamayla birlikte gelir. Programlar ve antrenman kayıtları cihazındaki yerel veritabanında tutulur.</Text>
@@ -353,6 +711,17 @@ const styles = StyleSheet.create({
   aiCard: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.card, borderWidth: 1, gap: 13, padding: 18 },
   aiHeader: { alignItems: 'flex-start', flexDirection: 'row', gap: 10, justifyContent: 'space-between' },
   aiTitleBlock: { flex: 1 },
+  accountIdentity: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 12 },
+  avatar: { alignItems: 'center', backgroundColor: colors.accent, borderRadius: 16, height: 46, justifyContent: 'center', width: 46 },
+  avatarText: { color: colors.background, fontSize: 16, fontWeight: '900' },
+  accountEmail: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  statsBar: { backgroundColor: colors.dark, borderColor: colors.line, borderRadius: radius.control, borderWidth: 1, paddingHorizontal: 13, paddingVertical: 10 },
+  statsText: { color: colors.ink, fontSize: 12, fontWeight: '700' },
+  inlineForm: { backgroundColor: colors.dark, borderColor: colors.line, borderRadius: radius.control, borderWidth: 1, gap: 9, padding: 12 },
+  backupDivider: { backgroundColor: colors.line, height: 1, marginVertical: 2 },
+  textLinkButton: { alignSelf: 'flex-start', paddingVertical: 4 },
+  textLinkText: { color: colors.accentDark, fontSize: 12, fontWeight: '800' },
+  pasteInput: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.control, borderWidth: 1, color: colors.ink, fontSize: 12, minHeight: 92, padding: 12, textAlignVertical: 'top' },
   badge: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5 },
   badgeActive: { backgroundColor: 'rgba(198, 243, 107, 0.16)' },
   badgeIdle: { backgroundColor: colors.soft },

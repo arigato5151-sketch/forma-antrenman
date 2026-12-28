@@ -7,7 +7,7 @@ import type { Exercise, ExerciseRow, ExerciseSeed } from '@/data/types';
 import { matchesEquipment } from '../data/labels';
 import { prescription } from '../data/requirements';
 
-const databaseVersion = 5;
+const databaseVersion = 6;
 const exerciseSeeds = catalog as ExerciseSeed[];
 const seedById = new Map(exerciseSeeds.map(seed => [seed.id, seed]));
 
@@ -164,6 +164,23 @@ export async function initializeDatabase(db: SQLiteDatabase) {
         ALTER TABLE workout_sets ADD COLUMN duration_seconds INTEGER CHECK(duration_seconds > 0);
         ALTER TABLE workout_slots ADD COLUMN timer_started INTEGER;
         ALTER TABLE workout_slots ADD COLUMN measured_seconds INTEGER;
+      `);
+    }
+
+    if (currentVersion < 6) {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS local_accounts (
+          id TEXT PRIMARY KEY NOT NULL,
+          full_name TEXT NOT NULL,
+          email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+          password_hash TEXT NOT NULL,
+          password_salt TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          last_login_at TEXT NOT NULL,
+          snapshot_json TEXT
+        );
+        CREATE INDEX IF NOT EXISTS local_accounts_email_idx ON local_accounts(email COLLATE NOCASE);
       `);
     }
     await db.execAsync(`PRAGMA user_version = ${databaseVersion};`);
@@ -596,4 +613,102 @@ export async function getExerciseProgress(db: SQLiteDatabase, exerciseId: string
     LIMIT 8
   `, exerciseId);
   return rows.reverse();
+}
+
+export type WorkspaceCounts = {
+  programs: number;
+  sessions: number;
+  favorites: number;
+  notes: number;
+};
+
+export async function getWorkspaceCounts(db: SQLiteDatabase): Promise<WorkspaceCounts> {
+  const [programs, sessions, favorites, notes] = await Promise.all([
+    db.getFirstAsync<{ count: number }>('SELECT COUNT(*) AS count FROM training_programs'),
+    db.getFirstAsync<{ count: number }>('SELECT COUNT(*) AS count FROM workout_sessions'),
+    db.getFirstAsync<{ count: number }>('SELECT COUNT(*) AS count FROM exercises WHERE is_favorite = 1'),
+    db.getFirstAsync<{ count: number }>('SELECT COUNT(*) AS count FROM exercise_notes'),
+  ]);
+  return {
+    programs: programs?.count ?? 0,
+    sessions: sessions?.count ?? 0,
+    favorites: favorites?.count ?? 0,
+    notes: notes?.count ?? 0,
+  };
+}
+
+export type ActiveSessionResume = {
+  sessionId: string;
+  dayId: string;
+  dayName: string;
+  programId: string;
+  programName: string;
+  startedAt: string;
+  totalSets: number;
+  completedSets: number;
+};
+
+export type ResumeSummary = {
+  activeSession: ActiveSessionResume | null;
+  latestProgram: { id: string; name: string; createdAt: string } | null;
+  lastRoute: string | null;
+  lastUpdatedAt: string | null;
+};
+
+export async function getResumeSummary(db: SQLiteDatabase): Promise<ResumeSummary> {
+  const [activeRow, latestProgram, lastRoute, lastUpdatedAt] = await Promise.all([
+    db.getFirstAsync<{
+      sessionId: string;
+      dayId: string;
+      dayName: string;
+      programId: string;
+      programName: string;
+      startedAt: string;
+      slotCount: number;
+      plannedSets: number;
+      completedSets: number;
+    }>(`
+      SELECT
+        ws.id AS sessionId,
+        td.id AS dayId,
+        td.name AS dayName,
+        tp.id AS programId,
+        tp.name AS programName,
+        ws.started_at AS startedAt,
+        (SELECT COUNT(*) FROM workout_slots s WHERE s.session_id = ws.id) AS slotCount,
+        (SELECT COALESCE(SUM(pe.sets), 0) FROM program_exercises pe WHERE pe.day_id = td.id) AS plannedSets,
+        (SELECT COUNT(*) FROM workout_sets wset WHERE wset.session_id = ws.id) AS completedSets
+      FROM workout_sessions ws
+      JOIN training_days td ON td.id = ws.day_id
+      JOIN training_programs tp ON tp.id = td.program_id
+      WHERE ws.completed_at IS NULL
+      ORDER BY ws.started_at DESC
+      LIMIT 1
+    `),
+    db.getFirstAsync<{ id: string; name: string; createdAt: string }>(
+      'SELECT id, name, created_at AS createdAt FROM training_programs ORDER BY created_at DESC LIMIT 1',
+    ),
+    getAppSetting(db, 'resume.last_route'),
+    getAppSetting(db, 'resume.last_updated_at'),
+  ]);
+
+  const activeSession: ActiveSessionResume | null = activeRow
+    ? {
+        sessionId: activeRow.sessionId,
+        dayId: activeRow.dayId,
+        dayName: activeRow.dayName,
+        programId: activeRow.programId,
+        programName: activeRow.programName,
+        startedAt: activeRow.startedAt,
+        totalSets: activeRow.slotCount > 0 ? activeRow.slotCount : activeRow.plannedSets,
+        completedSets: activeRow.completedSets,
+      }
+    : null;
+
+  return {
+    activeSession,
+    latestProgram: latestProgram ?? null,
+    lastRoute,
+    lastUpdatedAt,
+  };
 }
