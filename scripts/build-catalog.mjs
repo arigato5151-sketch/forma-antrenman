@@ -107,7 +107,7 @@ for (const exercise of repdbRoot.exercises) {
     ? null
     : freeByName.get(normalizedName);
   const primaryMuscles = exercise.primary_muscles ?? [];
-  const secondaryMuscles = exercise.secondary_muscles ?? [];
+  const secondaryMuscles = override?.secondaryMuscles ?? (exercise.secondary_muscles ?? []);
   const equipment = override?.equipment ?? (exercise.equipment ? [exercise.equipment] : []);
 
   const sources = [
