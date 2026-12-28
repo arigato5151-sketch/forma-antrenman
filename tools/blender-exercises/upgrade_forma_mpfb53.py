@@ -545,14 +545,21 @@ def retarget_frame(forma_arm, mpfb_rig, pelvis_local_z, scale_factor, grip_targe
             rotate_segment_world(mpfb_rig, hand, middle, palm_dir)
 
             # Parmak sırasını (index -> pinky) bar/ekipman eksenine hizala (%65 önkol + %35 bilek)
-            if index_b in mpfb_rig.pose.bones and pinky_b in mpfb_rig.pose.bones:
-                if exercise_id == "zottman-curl" and h_forma in forma_arm.pose.bones:
-                    # Zottman curl'de pronasyon/supinasyon dönüşünü doğrudan FORMA el ekseninden al
-                    hf_pose = forma_arm.pose.bones[h_forma]
-                    hf_rot_w = f_mw.to_3x3() @ hf_pose.matrix.to_3x3()
-                    des_k = hf_rot_w @ Vector((f_side, 0.0, 0.0))
+            des_k_base = grip_axis_w if f_side > 0 else -grip_axis_w
+            if exercise_id == "zottman-curl":
+                # Zottman curl: yukarı kalkışta supinasyon (0), üstte 180° dönüş, inişte tam pronasyon (pi)
+                f_cur = bpy.context.scene.frame_current
+                if f_cur <= 44:
+                    pron = 0.0
+                elif f_cur <= 52:
+                    pron = math.pi * (f_cur - 44) / 8.0
+                elif f_cur <= 88:
+                    pron = math.pi
                 else:
-                    des_k = (grip_axis_w if f_side > 0 else -grip_axis_w)
+                    pron = math.pi * max(0.0, (96 - f_cur) / 8.0)
+                des_k_base = Matrix.Rotation(-f_side * pron, 3, palm_dir) @ des_k_base
+            if index_b in mpfb_rig.pose.bones and pinky_b in mpfb_rig.pose.bones:
+                des_k = des_k_base
                 des_k = des_k - palm_dir * des_k.dot(palm_dir)
                 p_idx = mpfb_rig.matrix_world @ mpfb_rig.pose.bones[index_b].head
                 p_pnk = mpfb_rig.matrix_world @ mpfb_rig.pose.bones[pinky_b].head
@@ -594,7 +601,6 @@ def retarget_frame(forma_arm, mpfb_rig, pelvis_local_z, scale_factor, grip_targe
             )
             # Önkol ölçeklenirken el boyutunun bozulmaması için inherit_scale='NONE'
             mpfb_rig.data.bones[hand].inherit_scale = "NONE"
-            des_k_base = grip_axis_w if f_side > 0 else -grip_axis_w
             for _ in range(3):
                 elbow_w = mpfb_rig.matrix_world @ mpfb_rig.pose.bones[fore].head
                 wrist_w = mpfb_rig.matrix_world @ mpfb_rig.pose.bones[hand].head
@@ -833,7 +839,11 @@ def render_one(exercise_id, blend_path, entry, out_dir, args):
         shutil.rmtree(frames_dir, ignore_errors=True)
     frames_dir.mkdir(parents=True, exist_ok=True)
     cycle = exercise_id in ("zottman-curl", "kettlebell-halo")
-    sample_frames = [1, 25, 49] if args.preview_only else list(range(1, (97 if cycle else args.frames + 1)))
+    sample_frames = (
+        ([1, 25, 49, 73] if cycle else [1, 25, 49])
+        if args.preview_only
+        else list(range(1, (97 if cycle else args.frames + 1)))
+    )
 
     for f in sample_frames:
         if exercise_id == "pause-deadlift":

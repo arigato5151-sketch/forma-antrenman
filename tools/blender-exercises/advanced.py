@@ -54,14 +54,13 @@ def bar_at(center, width=0.87, r=0.147):
 def setup_advanced():
     global one, shared
     if name in lifts:
-        one = name.startswith("one-arm") or name == "dumbbell-snatch"
+        one = name.startswith("one-arm") or name in ("dumbbell-snatch", "kettlebell-swing-clean")
         shared = name in (
             "kettlebell-swing",
-            "kettlebell-swing-clean",
             "kettlebell-sumo-high-pull",
         )
         setup_weighted()
-        if "snatch" in name or "clean" in name:
+        if ("snatch" in name or "clean" in name) and name not in ("dumbbell-snatch", "kettlebell-swing-clean"):
             one = False
     else:
         setup_other()
@@ -183,7 +182,12 @@ def lift(u):
         if swinging:
             H = start
         else:
-            H = start.lerp(P + V((s * width, -0.236, 0.575)), catch)
+            catch_target = (
+                P + V((0.24, -0.22, 0.54))
+                if name == "kettlebell-swing-clean" and s > 0
+                else P + V((s * width, -0.236, 0.575))
+            )
+            H = start.lerp(catch_target, catch)
             if name == "kettlebell-sumo-high-pull":
                 H.z -= 0.129 * catch
             H = H.lerp(P + V((s * width, -0.044, 1.147)), overhead)
@@ -192,7 +196,7 @@ def lift(u):
             # Spread elbow turnover over the entire catch, rather than the last few frames.
             turnover = catch if snatch or "clean-and-press" in name else phase(catch, 0.38, 0.92)
             pole = V((s * 0.878, 0.362, 0.53 - 1.348 * turnover))
-        if (name.startswith("one-arm") or name == "dumbbell-snatch") and s < 0:
+        if (name.startswith("one-arm") or name in ("dumbbell-snatch", "kettlebell-swing-clean")) and s < 0:
             H = A + V((-0.168, 0.185, -0.545))
         H = grip_load(s, A, H, B, pole, 0, catch > 0.55 and not swinging)
         if s == 1 and isbar:
@@ -429,7 +433,7 @@ def floor_motion(u):
             # Keep the planted wrist fixed while the hips travel.
             from math import acos, hypot
             upward = name == "downward-dog-to-upward-dog"
-            bend = (.84 - .18*u if pike else .79 if name == "downward-dog-pedal"
+            bend = (.84 - .18*u if pike else .79 if name in ("downward-dog-pedal", "downward-dog-knee-tuck")
                     else .79 - (.74 if upward else .445)*u)
             T = rx(pi/2 - bend)
             P = V((0, .704, .153)) + T @ V((0, 0, .85))
@@ -798,9 +802,10 @@ def back_motion(u):
         if "windshield" in name:
             T = L = Matrix.Rotation(1.208 * w - s*.14, 3, "Y") @ T
         if name == "dead-bug":
-            t = u if s > 0 else 1 - u
-            T = rx(-3.08 + 1.335 * t)
-            L = rx(-1.603 - 0.158 * t)
+            # Çapraz koordinasyon: sağ bacak öne uzanırken sol kol baş gerisine iner; diğer çift sabit kalır.
+            leg_ext = u if s > 0 else 0.0
+            T = rx(-pi + 1.48 * leg_ext)
+            L = rx(-pi / 2)
         follow_shin = twist or name in ("bench-leg-pull-in", "back-extension")
         # Rotate hip offsets with the leg pair so the ankles stay parallel.
         origin = P
@@ -826,7 +831,8 @@ def back_motion(u):
         if name == "back-extension":
             H = P + B @ V((-s * 0.065, -0.205, 0.431))
         if name == "dead-bug":
-            arc = (1 - t) * 1.456
+            arm_ext = u if s < 0 else 0.0
+            arc = arm_ext * 1.45
             H = A + V((0, 0.608 * sin(arc), 0.608 * cos(arc)))
         if name == "dragon-flag":
             H = V((s * 0.182, 0.879, -0.046))
@@ -962,11 +968,13 @@ def bridge_floor(u):
             from math import acos
             T = rx(-acos((P.z-.013)/.85) - (.70*u if s>0 else 0))
             limbs(s, P, T, T, T)
+        elif name == "stability-ball-hip-bridge":
+            solve_leg(s, P + V((s * 0.113, 0, 0)), V((0, -0.56, 0.10)), 0.35)
         else:
             solve_leg(s, P + V((s * 0.113, 0, 0)), V((0, -0.491, -0.031)), 0)
         H = A + V((s * 0.066, -0.569, -0.036))
         if ball and not curl:
-            prop("ball", (0, 0.472, -0.335), 0.24)
+            prop("ball", (0, -0.56, -0.14) if name == "stability-ball-hip-bridge" else (0, 0.472, -0.335), 0.24)
         if high:
             # Grip the stationary handles clear of the moving lap pad.
             H = V((s * .344, .21, .12))

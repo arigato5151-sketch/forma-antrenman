@@ -956,7 +956,7 @@ if bar:
         rod(
             (t * 0.685, 0, 0),
             (t * 0.74, 0, 0),
-            (0.225 if legs and hinge else (0.127 if bridge else 0.155)),
+            (0.225 if (legs and hinge) or name == "pendlay-row" else (0.127 if bridge else 0.155)),
             black,
         ).parent = shaft
         rod((t * 0.74, 0, 0), (t * 0.89, 0, 0), 0.026, steel).parent = shaft

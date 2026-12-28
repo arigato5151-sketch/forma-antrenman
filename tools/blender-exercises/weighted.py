@@ -67,7 +67,7 @@ highrow = "rear-delt-row" in name or "face-pull" in name
 one = (
     name.startswith(("one-arm", "single-arm"))
     or "concentration" in name
-    or name in ("cross-body-hammer-curl", "tricep-kickback")
+    or name in ("cross-body-hammer-curl", "tricep-kickback", "dumbbell-wrist-curl")
 )
 chair = seated or "concentration" in name or "preacher" in name
 pitch_w = (
@@ -103,7 +103,7 @@ supine = name in [
     "kettlebell-close-grip-floor-press",
 ]
 if name == "pendlay-row":
-    pitch_w = 1.48
+    pitch_w = 1.56
 if name == "reverse-grip-bent-over-row":
     pitch_w = 1.02
 if name == "ez-bar-reverse-grip-row":
@@ -240,12 +240,26 @@ def animate_weighted(u):
     if name == "paused-ohp":
         u = min(1, u * 1.36)
 
-    dip = 0.54 * sin(pi * min(1, u * 2.2)) if "push-press" in name else 0
+    dip = 0.62 * sin(pi * min(1, u * 1.45)) if "push-press" in name else 0
     if name == "push-jerk":
         dip = 0.63 * sin(pi * min(1, u * 2.35)) + 0.44 * max(0, min(1, (u - 0.56) / 0.36))
-    angle = pi / 2 if chair or horizontal else 0.48 if bent and not supported else dip
+    angle = (
+        pi / 2
+        if chair or horizontal
+        else 0.72
+        if name == "pendlay-row"
+        else 0.48
+        if bent and not supported
+        else dip
+    )
     lower = (
-        0 if chair or horizontal else -0.19 if bent and not supported else -dip * 0.78
+        0
+        if chair or horizontal
+        else 0.36
+        if name == "pendlay-row"
+        else 0.24
+        if bent and not supported
+        else dip * 0.78
     )
     P = (
         V((0, 0, 0))
@@ -253,7 +267,7 @@ def animate_weighted(u):
         else V(
             (
                 0,
-                -0.45 * sin(angle) - 0.4 * sin(lower),
+                0.45 * sin(angle) - 0.4 * sin(lower),
                 0.45 * cos(angle) + 0.4 * cos(lower) - 0.85,
             )
         )
@@ -265,7 +279,8 @@ def animate_weighted(u):
     pose("head", P + B @ V((0, 0, 0.64)), rx(pitch_w * 0.8))
     for s in (-1, 1):
         k = str(s)
-        T, L = rx(-angle if chair else angle), rx(lower)
+        # Dizler doğal şekilde öne (-Y) bükülsün; yüzüstü (horizontal) duruşta bacaklar geriye uzanır.
+        T, L = (rx(angle), rx(0)) if horizontal else (rx(-angle), rx(lower))
         if "concentration" in name:
             T = rz(s * 0.52) @ T
         hip = P + V((s * 0.113, 0, 0))
@@ -289,13 +304,10 @@ def animate_weighted(u):
                 pole = V((s, 0, 0.58))
                 turn = 0
             elif kick:
-                delta = B @ V(
-                    (
-                        s * 0.096,
-                        0.115 + 0.33 * sin(1.42 * u),
-                        -0.275 - 0.33 * cos(1.42 * u),
-                    )
-                )
+                # Üst kol gövdeye paralel sabitlenir; dirsek 90° bükülü başlayıp geriye tam uzanır.
+                E_local = B @ V((s * 0.04, 0.20, -0.18))
+                theta = 1.52 * u
+                delta = E_local + V((0, 0.32 * sin(theta), -0.32 * cos(theta)))
                 pole = B @ V((s * 0.15, 1, 0))
             elif fly:
                 theta = 0.085 + 1.395 * u
@@ -339,7 +351,7 @@ def animate_weighted(u):
                 )
                 if not upright:
                     delta.y = -0.08 + (0.197 if highrow else 0.265) * u
-                    delta.z = -0.61 + (0.444 if highrow else 0.484) * u
+                    delta.z = (-0.74 + 0.62 * u) if name == "pendlay-row" else (-0.61 + (0.444 if highrow else 0.484) * u)
                 if horizontal:
                     delta.z = -0.61 + 0.39 * u
             elif curling:
@@ -351,7 +363,7 @@ def animate_weighted(u):
             else:
                 behind = name == "behind-the-neck-press"
                 t = (
-                    max(0, (u - 0.21) / 0.79)
+                    max(0, (u - 0.30) / 0.70)
                     if name in ("push-jerk", "push-press")
                     else u
                 )
@@ -411,7 +423,7 @@ def lift_path(s, u, B):
         return d, V((s * 0.34, -0.45 if "preacher" in name else 1, -0.8)), turn
     t = max(0, 2 * u - 1) if name == "dumbbell-curl-and-press" else u
     if "push-press" in name:
-        t = max(0, (u - 0.23) / 0.77)
+        t = max(0, (u - 0.30) / 0.70)
     arnold = name == "arnold-press"
     x = 0.11 if arnold else 0.438 if kettlebell else 0.43
     y = -0.31 if arnold else -0.17
@@ -569,7 +581,7 @@ def animate_grip(u):
             E = A + V((0, -0.023, -0.298))
             direction = V((s * width - E.x, -0.33, -0.017)).normalized()
             wrist = E + direction * 0.269
-            bend = 0.78 - 1.59 * u
+            bend = 0.0 if (one and s < 0) else (0.78 - 1.59 * u)
             H = wrist + rx(bend) @ direction * 0.052
             U = V((s * 0.149, -0.032, -0.257)).rotation_difference(E - A).to_matrix()
             F = (
