@@ -222,6 +222,9 @@ def lift(u):
                 )
             elif name == "kettlebell-sumo-high-pull":
                 pole = V((s * 1.0, 0.15, 0.95))
+            elif name == "muscle-snatch":
+                turnover_ms = phase(u, 0.58, 0.88)
+                pole = V((s * 0.95, 0.25, 1.05 - 1.45 * turnover_ms))
             else:
                 pole = (
                     V((s * 0.95, 0.20, 0.95 - 1.55 * turnover))
@@ -830,7 +833,7 @@ def back_motion(u):
         turn = w * 0.938
         thigh, shin = -2.459, -0.877
     if name == "back-extension":
-        pitch = 0.758 + 0.882 * u
+        pitch = 0.78 + 1.06 * u
         thigh = shin = 0.778
     if name == "balance-dome-crunch":
         pitch = -1.765 + 0.542 * u
@@ -905,7 +908,7 @@ def back_motion(u):
         if name == "bench-leg-pull-in":
             H = V((s * 0.202, 0.171, -0.061))
         if name == "back-extension":
-            H = P + B @ V((-s * 0.065, -0.205, 0.431))
+            H = P + B @ V((-s * 0.115, -0.175, 0.485))
         if name == "dead-bug":
             arm_ext = u if s < 0 else 0.0
             arc = arm_ext * 1.45
@@ -922,7 +925,12 @@ def back_motion(u):
             C = P + B @ V((0, -0.192, 0.433))
             H = C + V((s * 0.121, 0, 0))
             segment("plate", C, C + B @ V((0, -0.048, 0)), 0.139, steel)
-        grip_load(s, A, H, B, B @ V((s * 0.94, 0.17, -0.448)))
+        pole_b = (
+            B @ V((s * 0.65, -0.85, -0.35))
+            if name == "back-extension"
+            else B @ V((s * 0.94, 0.17, -0.448))
+        )
+        grip_load(s, A, H, B, pole_b)
 
 
 def lateral_floor(u):

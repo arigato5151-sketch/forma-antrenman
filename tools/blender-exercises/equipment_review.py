@@ -79,7 +79,7 @@ def prepare_equipment(name, scene, cam):
         x,y,z,h,size = {
             'single-arm-db-row': (3.7, -1.55, 2.14, -.125, 2.56),
             'kettlebell-single-leg-deadlift': (-3.92, 1.68, 1.17, -.05, 2.49),
-            'back-extension': (4,1.6,1.16,-.1,2.33),
+            'back-extension': (3.7, 2.05, 1.85, -0.10, 2.48),
             'behind-the-neck-press': (4,3,1.5,.177,2.85),
             'bent-knee-copenhagen-raises': (-4,2.8,2.15,.17,2.4),
             'copenhagen-plank-raises': (-4,2.8,2.15,.17,2.4),
@@ -95,7 +95,7 @@ def prepare_equipment(name, scene, cam):
             'ez-bar-spider-curl': (2.18,-3.5,1.4,-.17,2.2),
             'spider-curl': (3.1,-2.55,1.37,-.17,2.18),
             'kettlebell-skull-crusher': (3.4,-2.14,1.78,0,2.49),
-            'lying-tricep-extension': (3.6,2.9,2.81,0,2.37),
+            'lying-tricep-extension': (3.4, -2.35, 2.15, 0.08, 2.38),
             'side-lying-lateral-raise': (-3.4,-1,1.99,.146,2.45),
             'kettlebell-hammer-curl': (2,-4.8,1.26,0,2.22),
             'dumbbell-tricep-extension': (2.98,3.92,1.58,.125,2.54),

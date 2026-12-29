@@ -501,7 +501,7 @@ def setup_supine():
 def camera_supine():
     cam.location = (3.9, -1.85, 2.32) if not skull else (4, 2.23, 1.54)
     focus = V((0, 0.25 if pullover else 0.105, 0.17))
-    if name == "skull-crusher":
+    if name in ("skull-crusher", "ez-bar-lying-tricep-extension"):
         cam.location = (3.4, -2.4, 2.15)
         focus = V((0, 0.25, 0.14))
     if name in ("kettlebell-floor-press", "one-arm-kettlebell-floor-press"):

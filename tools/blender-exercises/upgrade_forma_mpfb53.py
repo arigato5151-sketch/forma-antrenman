@@ -72,6 +72,27 @@ FLOOR_Z_OVERRIDES = {
     "donkey-calf-raise": -1.04,
 }
 
+CLEAN_TRICEPS_IDS = {
+    "skull-crusher",
+    "one-arm-kettlebell-tricep-kickback",
+    "cable-tricep-kickback",
+    "cable-overhead-tricep-extension",
+    "kettlebell-skull-crusher",
+    "lying-tricep-extension",
+    "ez-bar-lying-tricep-extension",
+}
+
+BRIDGE_GLUTE_IDS = {
+    "barbell-glute-bridge",
+    "hip-thrust",
+    "smith-machine-hip-thrust",
+    "glute-bridge",
+    "single-leg-glute-bridge",
+    "balance-dome-glute-bridge",
+    "kettlebell-hip-thrust",
+    "single-leg-hip-thrust",
+}
+
 
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
@@ -318,12 +339,7 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
             r = np.linalg.norm(r_vec, axis=1)
             if bone_name.startswith("upperarm"):
                 if muscle == "triceps_brachii":
-                    if entry.get("id") in (
-                        "skull-crusher",
-                        "one-arm-kettlebell-tricep-kickback",
-                        "cable-tricep-kickback",
-                        "cable-overhead-tricep-extension",
-                    ):
+                    if entry.get("id") in CLEAN_TRICEPS_IDS:
                         # Gövde/kaburga ve koltuk altı sızıntısını (|x| <= 0.225) tamamen engelle
                         in_seg = (t >= 0.24) & (t <= 0.88) & (r < 0.075) & (np.abs(dst_pts[:, 0]) > 0.225)
                         face = r_vec[:, 1] > -0.015
@@ -356,39 +372,70 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
                         np.maximum(target_arr, mask, out=target_arr)
 
         if pri_list:
-            if entry.get("id") in (
-                "skull-crusher",
-                "one-arm-kettlebell-tricep-kickback",
-                "cable-tricep-kickback",
-                "cable-overhead-tricep-extension",
-            ):
+            if entry.get("id") in CLEAN_TRICEPS_IDS:
                 pri.fill(0.0)
             apply_list(pri_list, pri)
         if sec_list:
             apply_list(sec_list, sec)
-        if entry.get("id") in ("barbell-glute-bridge", "hip-thrust", "smith-machine-hip-thrust"):
+        ex_id = entry.get("id") or ""
+        if ex_id in BRIDGE_GLUTE_IDS:
             ax = np.abs(dst_pts[:, 0])
             yy = dst_pts[:, 1]
             zz = dst_pts[:, 2]
+            side_mask = (dst_pts[:, 0] > 0.0).astype(np.float32) if ex_id.startswith("single-leg-") else 1.0
             pri_muscles = set(entry.get("primaryMuscles") or [])
             if "gluteus_maximus" in pri_muscles:
                 # Arka kalça ve yan kalça konturu (şort içi z: 0.762..0.952; ön kasık/karın dışı)
                 gmax_z = np.minimum(zz - 0.762, 0.952 - zz)
                 gmax_y = yy - (0.015 - 0.058 * np.clip((ax - 0.05) / 0.09, 0.0, 1.0))
                 gmax_x = np.minimum(ax - 0.012, 0.215 - ax)
-                gmax = np.clip(
-                    0.5 + np.minimum(np.minimum(gmax_z, gmax_y), gmax_x) / 0.018, 0.0, 1.0
-                ).astype(np.float32)
+                gmax = (
+                    np.clip(0.5 + np.minimum(np.minimum(gmax_z, gmax_y), gmax_x) / 0.018, 0.0, 1.0).astype(np.float32)
+                    * side_mask
+                )
                 np.maximum(pri, gmax, out=pri)
             if "gluteus_medius" in pri_muscles:
                 # Üst-yan kalça yelpazesi (şort bel çizgisi 0.995 içinde kalır)
                 gmed_z = np.minimum(zz - 0.875, 0.990 - zz)
                 gmed_y = np.minimum(yy + 0.068, 0.060 - yy)
                 gmed_x = ax - 0.095
-                gmed = np.clip(
-                    0.5 + np.minimum(np.minimum(gmed_z, gmed_y), gmed_x) / 0.016, 0.0, 1.0
-                ).astype(np.float32)
+                gmed = (
+                    np.clip(0.5 + np.minimum(np.minimum(gmed_z, gmed_y), gmed_x) / 0.016, 0.0, 1.0).astype(np.float32)
+                    * side_mask
+                )
                 np.maximum(pri, gmed, out=pri)
+        elif ex_id in ("barbell-pullover", "db-pullover"):
+            # Sırtüstü pullover'da koltukaltı altındaki yan latissimus_dorsi kanadını birincil kırmızı vurgula
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            lat_z = np.minimum(zz - 1.065, 1.270 - zz)
+            lat_y = yy + 0.042
+            lat_x = np.minimum(ax - 0.095, 0.186 - ax)
+            lat_wing = np.clip(
+                0.5 + np.minimum(np.minimum(lat_z, lat_y), lat_x) / 0.016, 0.0, 1.0
+            ).astype(np.float32)
+            np.maximum(pri, lat_wing, out=pri)
+        elif ex_id == "muscle-snatch":
+            # Üst/orta trapez ve yan deltoid birincil kaslarını arkadan-3/4 açıda net kırmızı vurgula
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            trap_z = np.minimum(zz - (1.185 + 0.72 * ax), (1.435 - 0.55 * ax) - zz)
+            trap_x = np.minimum(ax - 0.012, 0.165 - ax)
+            trap_y = yy - 0.015
+            trap = np.clip(
+                0.5 + np.minimum(np.minimum(trap_z, trap_x), trap_y) / 0.016, 0.0, 1.0
+            ).astype(np.float32)
+            delt_d = (
+                ((ax - 0.222) / 0.052) ** 2
+                + ((yy + 0.008) / 0.058) ** 2
+                + ((zz - 1.330) / 0.062) ** 2
+            )
+            delt = np.clip(
+                0.5 + np.minimum(0.045 * (1.0 - delt_d), ax - 0.178) / 0.015, 0.0, 1.0
+            ).astype(np.float32)
+            np.maximum(pri, np.maximum(trap, delt), out=pri)
         sec = np.clip(sec * (1.0 - pri * 0.85), 0.0, 1.0)
         pri = np.clip(pri, 0.0, 1.0)
 
@@ -752,7 +799,7 @@ def setup_studio(scene, cam, target_obj, exercise_id=""):
     add_area("KeyLight", target - cam_fwd * 2.8 + cam_right * 2.5 + cam_up * 2.4, 285.0, 1.35, (1.0, 0.99, 0.97))
     add_area("FillLight", target - cam_fwd * 2.6 - cam_right * 2.6 + cam_up * 1.4, 68.0, 3.0, (0.86, 0.91, 1.0))
     add_area("RimLight", target + cam_fwd * 2.3 - cam_right * 0.7 + cam_up * 2.3, 260.0, 1.3, (0.98, 0.99, 1.0))
-    if exercise_id in ("barbell-glute-bridge", "hip-thrust", "smith-machine-hip-thrust"):
+    if exercise_id in BRIDGE_GLUTE_IDS:
         add_area("BounceLight", Vector((2.2, 0.6, -0.45)), 95.0, 2.2, (1.0, 0.96, 0.94))
 
 

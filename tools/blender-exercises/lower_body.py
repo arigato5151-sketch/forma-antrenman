@@ -1345,9 +1345,26 @@ if legs:
         .to_euler()
     )
 if bridge:
-    if name in ("hip-thrust", "barbell-glute-bridge", "smith-machine-hip-thrust"):
+    if name in (
+        "hip-thrust",
+        "barbell-glute-bridge",
+        "smith-machine-hip-thrust",
+        "glute-bridge",
+        "single-leg-glute-bridge",
+        "balance-dome-glute-bridge",
+        "kettlebell-hip-thrust",
+        "single-leg-hip-thrust",
+    ):
         cam.location = (3.7, 2.05, 0.25)
-        cam.data.ortho_scale = 2.95 if guided else 2.48
+        cam.data.ortho_scale = (
+            2.95
+            if guided
+            else 2.48
+            if bar
+            else 2.35
+            if name == "single-leg-hip-thrust"
+            else 2.24
+        )
         cam.rotation_euler = (
             (V((0, 0.02, -0.55)) - cam.location).to_track_quat("-Z", "Y").to_euler()
         )
