@@ -1302,6 +1302,8 @@ if upper:
     )
     if name == "close-grip-ez-bar-curl":
         cam.location = (1.9, -4.4, 0.98)
+    if name == "dumbbell-front-raise":
+        cam.location = (3.5, -3.0, 1.30)
 if seated:
     cam.location = (1.6, -4, 2.45 if lean else 1.1) if not side else (1.2, -4, 0.7)
 S.camera = cam
@@ -1343,13 +1345,20 @@ if legs:
         .to_euler()
     )
 if bridge:
-    cam.location = (4, 1.37, -0.34)
-    cam.data.ortho_scale = 2.85 if guided else (2.41 if bar else 2.16)
-    cam.rotation_euler = (
-        (V((0, -0.025, -0.435 if guided else -0.59)) - cam.location)
-        .to_track_quat("-Z", "Y")
-        .to_euler()
-    )
+    if name in ("hip-thrust", "barbell-glute-bridge", "smith-machine-hip-thrust"):
+        cam.location = (3.7, 2.05, 0.25)
+        cam.data.ortho_scale = 2.95 if guided else 2.48
+        cam.rotation_euler = (
+            (V((0, 0.02, -0.55)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+        )
+    else:
+        cam.location = (4, 1.37, -0.34)
+        cam.data.ortho_scale = 2.85 if guided else (2.41 if bar else 2.16)
+        cam.rotation_euler = (
+            (V((0, -0.025, -0.435 if guided else -0.59)) - cam.location)
+            .to_track_quat("-Z", "Y")
+            .to_euler()
+        )
 if mat_move:
     camera_mat()
 if weighted:

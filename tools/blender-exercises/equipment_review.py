@@ -47,6 +47,10 @@ def prepare_equipment(name, scene, cam):
             cam.location = (3.8, 2.5, 1.55)
             cam.rotation_euler = (Vector((0, -0.20, -0.05)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
             cam.data.ortho_scale = 2.75
+        elif name in ('chest-supported-db-row', 'chest-supported-kettlebell-row'):
+            cam.location = (3.4, 2.5, 1.85)
+            cam.rotation_euler = (Vector((0, -0.18, 0.05)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+            cam.data.ortho_scale = 2.65
         else:
             cam.location = (4, -2.7, 0.86)
             cam.rotation_euler = (Vector((0, -.20, -.10)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
@@ -183,7 +187,7 @@ def add_props(name, scene):
             bpy.data.objects.remove(obj, do_unlink=True)
     if name in ('bench-leg-pull-in', 'dragon-flag', 'decline-crunch'):
         for y in (-.32, .65):
-            top = -.2 if name != 'decline-crunch' else -.24 - (y-.18)*.29
+            top = -.2 if name != 'decline-crunch' else -.24 - (y-.18)*.42
             box((0, y, (top-.64)/2), (.06,.06,top+.64))
             box((0, y, -.65), (.52,.075,.04), rubber)
         if name == 'dragon-flag':
@@ -192,7 +196,7 @@ def add_props(name, scene):
                 box((sign*.182,.86,-.04),(.039,.18,.039),rubber)
     if name in ('decline-crunch', 'sit-ups', 'russian-twist'):
         y, z, bottom = {
-            'decline-crunch': (-.55,.13,-.077),
+            'decline-crunch': (-.55,.17,-.08),
             'sit-ups': (-.55,.19,-.008),
             'russian-twist': (-.65,.17,-.13),
         }[name]

@@ -68,6 +68,8 @@ FLOOR_Z_OVERRIDES = {
     "kneeling-cable-row": -0.525,
     "dips": -1.12,
     "close-grip-pull-ups": -1.25,
+    "barbell-calf-raise": -1.125,
+    "donkey-calf-raise": -1.04,
 }
 
 
@@ -364,6 +366,29 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
             apply_list(pri_list, pri)
         if sec_list:
             apply_list(sec_list, sec)
+        if entry.get("id") in ("barbell-glute-bridge", "hip-thrust", "smith-machine-hip-thrust"):
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            pri_muscles = set(entry.get("primaryMuscles") or [])
+            if "gluteus_maximus" in pri_muscles:
+                # Arka kalça ve yan kalça konturu (şort içi z: 0.762..0.952; ön kasık/karın dışı)
+                gmax_z = np.minimum(zz - 0.762, 0.952 - zz)
+                gmax_y = yy - (0.015 - 0.058 * np.clip((ax - 0.05) / 0.09, 0.0, 1.0))
+                gmax_x = np.minimum(ax - 0.012, 0.215 - ax)
+                gmax = np.clip(
+                    0.5 + np.minimum(np.minimum(gmax_z, gmax_y), gmax_x) / 0.018, 0.0, 1.0
+                ).astype(np.float32)
+                np.maximum(pri, gmax, out=pri)
+            if "gluteus_medius" in pri_muscles:
+                # Üst-yan kalça yelpazesi (şort bel çizgisi 0.995 içinde kalır)
+                gmed_z = np.minimum(zz - 0.875, 0.990 - zz)
+                gmed_y = np.minimum(yy + 0.068, 0.060 - yy)
+                gmed_x = ax - 0.095
+                gmed = np.clip(
+                    0.5 + np.minimum(np.minimum(gmed_z, gmed_y), gmed_x) / 0.016, 0.0, 1.0
+                ).astype(np.float32)
+                np.maximum(pri, gmed, out=pri)
         sec = np.clip(sec * (1.0 - pri * 0.85), 0.0, 1.0)
         pri = np.clip(pri, 0.0, 1.0)
 
@@ -681,7 +706,7 @@ def retarget_frame(forma_arm, mpfb_rig, pelvis_local_z, scale_factor, grip_targe
     bpy.context.view_layer.update()
 
 
-def setup_studio(scene, cam, target_obj):
+def setup_studio(scene, cam, target_obj, exercise_id=""):
     """Onaylı v19 stüdyo arka planı ve 3 noktalı yüksek kontrast aydınlatması."""
     for obj in list(bpy.data.objects):
         if obj.type == "LIGHT":
@@ -727,6 +752,8 @@ def setup_studio(scene, cam, target_obj):
     add_area("KeyLight", target - cam_fwd * 2.8 + cam_right * 2.5 + cam_up * 2.4, 285.0, 1.35, (1.0, 0.99, 0.97))
     add_area("FillLight", target - cam_fwd * 2.6 - cam_right * 2.6 + cam_up * 1.4, 68.0, 3.0, (0.86, 0.91, 1.0))
     add_area("RimLight", target + cam_fwd * 2.3 - cam_right * 0.7 + cam_up * 2.3, 260.0, 1.3, (0.98, 0.99, 1.0))
+    if exercise_id in ("barbell-glute-bridge", "hip-thrust", "smith-machine-hip-thrust"):
+        add_area("BounceLight", Vector((2.2, 0.6, -0.45)), 95.0, 2.2, (1.0, 0.96, 0.94))
 
 
 def configure_cycles(scene, args):
@@ -858,7 +885,7 @@ def render_one(exercise_id, blend_path, entry, out_dir, args):
             if (best_e.matrix_world.translation - fw).length < 0.22:
                 grip_targets_by_side[f_side] = best_e
 
-    setup_studio(scene, cam, forma_arm)
+    setup_studio(scene, cam, forma_arm, exercise_id)
     configure_cycles(scene, args)
 
     frames_root = Path(args.frames_dir) if args.frames_dir else (out_dir / "_frames")

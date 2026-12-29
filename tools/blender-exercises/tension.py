@@ -328,6 +328,9 @@ def setup_cables():
     if name == "cable-overhead-tricep-extension":
         rod((0, 0.80, -0.95), (0, 0.80, 1.05), 0.032, steel)
         pad((0, 0.80, -0.95), (0.38, 0.34, 0.04))
+    if name == "cable-bent-over-row":
+        rod((0, -1.18, -0.95), (0, -1.18, 1.05), 0.032, steel)
+        pad((0, -1.18, -0.95), (0.38, 0.34, 0.04))
     if not (trx or band or dual):
         rod(anchor - V((0.043, 0, 0)), anchor + V((0.043, 0, 0)), 0.068, black)
 
@@ -390,7 +393,7 @@ def cable_path(s, u, B):
         width = 0.348 if "wide" in name else 0.223 if one else 0.146
         d = V((s * (width - 0.212), -0.616 + 0.412 * u, -0.095 - 0.103 * u))
         if name == "cable-bent-over-row":
-            d = V((s * 0.044, -0.274 + 0.441 * u, -0.56 + 0.365 * u))
+            d = V((s * 0.05, -0.44 + 0.56 * u, -0.58 + 0.42 * u))
         if "wide" in name or "bent" in name:
             turn = 0
     elif external:

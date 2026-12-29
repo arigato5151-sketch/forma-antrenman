@@ -21,7 +21,10 @@ def setup_legs():
             cap.scale = (0.343, 0.343, 0.17)
             cap.data.materials.append(steel)
         if bar:
-            rod((-0.176, 0, 0), (0.176, 0, 0), 0.048, black).parent = shaft
+            if name == "hip-thrust":
+                rod((-0.20, 0, 0), (0.20, 0, 0), 0.056, black).parent = shaft
+            else:
+                rod((-0.176, 0, 0), (0.176, 0, 0), 0.048, black).parent = shaft
     if split and "bulgarian" in name:
         pad((0, 0.477, -0.576), (0.64, 0.28, 0.092))
         support((0, 0.477, -0.608), -0.919)
@@ -98,9 +101,15 @@ def leg_mask(x, y, z, calf, quad, glute):
     zones = {
         "gastrocnemius": calf,
         "quadriceps": quad,
-        "gluteus_maximus": glute,
-        "gluteus_medius": min(
-            0.051 - abs(z - 0.089), 0.049 - abs(x - 0.156), y - 0.012
+        "gluteus_maximus": (
+            min(0.125 - abs(z + 0.01), 0.12 - abs(x - 0.11), y - 0.025)
+            if bridge
+            else glute
+        ),
+        "gluteus_medius": (
+            min(0.065 - abs(z - 0.085), 0.065 - abs(x - 0.155), y + 0.015)
+            if bridge
+            else min(0.051 - abs(z - 0.089), 0.049 - abs(x - 0.156), y - 0.012)
         ),
         "hamstrings": min(0.14 - abs(z + 0.267), 0.078 - abs(x - 0.132), y - 0.023),
         "erector_spinae": min(
@@ -227,7 +236,7 @@ def animate_legs(u):
             lean = 0.84 * u
     if calf_raise:
         tilt = bend = lean = 0
-        foot = 0.495 * u
+        foot = (-0.22 + 0.72 * u) if name == "barbell-calf-raise" else (0.495 * u)
     ankle = V((0, -0.145, -0.95)) + rx(foot) @ V((0, 0.145, 0.1))
     toes = p[p[:, 2] < -0.89]
     ankle.z = -0.954 - min((toes[:, 2] + 0.85) * cos(foot) + toes[:, 1] * sin(foot))
@@ -481,7 +490,11 @@ def animate_bridge(u):
     pitch = 0.715 * (1 - u) if thrust else (-0.54 if dome else -0.398) * u
     body = rx(pitch - pi / 2)
     hip_z = (
-        (-0.766 + 0.319 * u) if thrust else (-0.798 + (0.269 if dome else 0.206) * u)
+        (-0.71 + 0.28 * u)
+        if name == "smith-machine-hip-thrust"
+        else (-0.766 + 0.319 * u)
+        if thrust
+        else (-0.798 + (0.269 if dome else 0.206) * u)
     )
     hip_y = (0.471 - 0.471 * cos(pitch)) if not guided else 0
     pelvis = V((0, hip_y, hip_z))

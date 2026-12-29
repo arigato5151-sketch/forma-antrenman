@@ -121,18 +121,20 @@ def lift(u):
         elif name == "clean":
             bend += 1.42 * phase(u, 0.48, 0.90)
         elif name == "hang-clean":
-            bend += 0.85 * phase(u, 0.50, 0.92)
+            bend += 1.40 * phase(u, 0.48, 0.90)
         else:
             bend += (0.33 if "power" in name or "split" in name else 0.764) * sin(
                 pi * catch
             )
-    if name == "clean":
+    if name in ("clean", "hang-clean"):
         tilt += 0.22 * phase(u, 0.48, 0.90)
     if "jerk" in name:
         bend += 0.44 * phase(u, 0.56, 0.92)
     split_dist = (
-        0.38 * phase(u, 0.46, 0.92)
-        if "split" in name or name == "clean-and-jerk"
+        0.46 * phase(u, 0.52, 0.90)
+        if name == "clean-and-jerk"
+        else 0.38 * phase(u, 0.46, 0.92)
+        if "split" in name
         else 0
     )
     shin = 0.452 * bend
@@ -194,7 +196,7 @@ def lift(u):
                 else P + V((s * width, -0.14, 0.62))
                 if name == "snatch"
                 else P + V((s * width, -0.155, 0.565))
-                if name == "clean"
+                if name in ("clean", "hang-clean", "clean-and-jerk")
                 else P + V((s * width, -0.236, 0.575))
             )
             H = start.lerp(catch_target, catch)
@@ -210,9 +212,14 @@ def lift(u):
                 H.y -= .12 * sin(pi * overhead)
             # Spread elbow turnover over the entire catch, rather than the last few frames.
             turnover = catch if snatch or "clean-and-press" in name else phase(catch, 0.38, 0.92)
-            if name == "clean":
+            if name in ("clean", "hang-clean"):
                 turnover_c = phase(catch, 0.28, 0.82)
                 pole = V((s * (0.85 - 0.65 * turnover_c), 0.25 - 1.25 * turnover_c, 0.70 - 0.55 * turnover_c))
+            elif name == "clean-and-jerk":
+                turnover_c = phase(catch, 0.22, 0.78)
+                pole = V((s * (0.85 - 0.65 * turnover_c), 0.25 - 1.25 * turnover_c, 0.70 - 0.55 * turnover_c)).lerp(
+                    V((s * 0.75, 0.25, -0.55)), overhead
+                )
             elif name == "kettlebell-sumo-high-pull":
                 pole = V((s * 1.0, 0.15, 0.95))
             else:
@@ -740,7 +747,7 @@ def setup_back():
     if name in ("plate-pullover", "dragon-flag", "bench-leg-pull-in"):
         pad((0, 0.207, -0.171), (0.337, 1.49, 0.088))
     if name == "decline-crunch":
-        pad((0, 0.183, -0.206), (0.316, 1.39, 0.075), -0.286)
+        pad((0, 0.183, -0.206), (0.316, 1.39, 0.075), -0.42)
     if "copenhagen" in name:
         pad((0, 0.443 if "bent" in name else 0.795, -0.072), (0.452, 0.227, 0.382))
     if name == "back-extension":
@@ -786,6 +793,9 @@ def back_camera():
     if name == "pilates-kneeling-side-kick":
         cam.location = (3.2, -1.9, 2.25)
         return V((0, 0.10, 0.20)), 2.42
+    if name == "decline-crunch":
+        cam.location = (3.9, -1.4, 1.55)
+        return V((0, 0.05, -0.05)), 2.38
     if name == "back-extension":
         return V((0, 0, 0)), 2.23
     return V((0, 0.035, 0.218)), 2.42
@@ -832,9 +842,9 @@ def back_motion(u):
     if name == "dead-bug":
         pitch = -1.449
     if name == "decline-crunch":
-        pitch = -1.855 + 0.638 * u
-        thigh = -2.541
-        shin = -0.625
+        pitch = -1.99 + 0.58 * u
+        thigh = -2.68
+        shin = -0.75
     if name == "dragon-flag":
         pitch = -pi / 2 - 1.254 * u
         P = V((0, 0.541, 0)) - rx(pitch) @ V((0, 0, 0.541))

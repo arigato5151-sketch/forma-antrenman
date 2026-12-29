@@ -654,6 +654,9 @@ def lower_camera():
     if name == "seated-leg-curl":
         cam.location = (4.0, 1.45, 0.32)
         return V((0, -0.25, -0.05)), 2.15
+    if name == "donkey-calf-raise":
+        cam.location = (1.45, 4.5, 0.92)
+        return V((0, -0.22, -0.24)), 2.27
     if calf_move and not sit_calf:
         cam.location = (2.06, 4.6, 1.13)
         return V((0, -0.25 if donkey else 0, -0.26 if donkey else 0)), 2.27
@@ -663,7 +666,13 @@ def lower_camera():
 def animate_lower(u):
     upright = calf_move and not sit_calf
     B = rx(-0.78 if press_leg else 1.33 if donkey else pi / 2 if prone_curl else 0)
-    P = V((0, -0.041 * u, 0.108 * u)) if upright else V((0, 0, 0))
+    P = (
+        V((0, -0.041 * u, -0.03 + 0.138 * u))
+        if donkey
+        else V((0, -0.041 * u, 0.108 * u))
+        if upright
+        else V((0, 0, 0))
+    )
     pose("body", P, B)
     pose("head", P + B @ V((0, 0, 0.64)), rx(1.07) if donkey else B)
     feet = {}
@@ -706,7 +715,7 @@ def animate_lower(u):
             if rest:
                 T, L, R = rx(-1.32), rx(0), rx(0)
         elif upright:
-            T, L, R = rx(0), rx(0), rx(0.635 * u)
+            T, L, R = rx(0), rx(0), rx(-0.22 + 0.85 * u if donkey else 0.635 * u)
             if rest:
                 L = R = rx(1.32)
             if not single_l and name != "donkey-calf-raise":
