@@ -376,7 +376,7 @@ def animate_weighted(u):
                 if name == "drag-curl":
                     delta = V((s * 0.019, -0.196 - 0.032 * u, -0.588 + 0.519 * u))
             elif extension:
-                delta.x = -s * 0.054
+                delta.x = -s * 0.062
             else:
                 behind = name == "behind-the-neck-press"
                 t = (
@@ -413,6 +413,16 @@ def lift_path(s, u, B):
             theta = 2.35 * (1 - u) + 0.08
             d = V((s * -0.160, 0.02 + 0.315 * sin(theta), 0.295 + 0.315 * cos(theta)))
             return d, V((s * 0.08, -0.35, 1.0)), 0
+        if name in (
+            "barbell-overhead-extension",
+            "ez-bar-overhead-extension",
+            "overhead-tricep-extension",
+            "dumbbell-tricep-extension",
+        ):
+            theta = 2.22 * (1 - u) + 0.06
+            x_h = 0.052 if shared else (0.150 if bar else 0.155)
+            d = V((s * (x_h - 0.212), -0.02 + 0.335 * sin(theta), 0.292 + 0.335 * cos(theta)))
+            return d, V((s * 0.08, -0.25, 1.0)), neutral if not shared else 0
         theta = 2.28 * (1 - u) + 0.06
         x = 0.052 if shared else 0.212
         d = V((s * (x - 0.212), 0.048 + 0.32 * sin(theta), 0.277 + 0.32 * cos(theta)))
@@ -534,11 +544,16 @@ def animate_supine(u):
                 else V((-0.12, -0.598, -0.038))
             )
         elif pullover:
-            radius = 0.506 if "bent-arm" in name else 0.596
-            theta = (1.59 if "bent-arm" in name else 1.50) * u
+            bent_p = "bent-arm" in name
+            radius = 0.415 if bent_p else 0.596
+            theta = (1.59 if bent_p else 1.50) * u
             width = 0.055 if shared else 0.169 if ez else 0.219
             delta = V((s * (width - 0.212), radius * sin(theta), radius * cos(theta)))
-            pole = V((s * 0.92, cos(theta), -sin(theta)))
+            pole = (
+                V((s * 0.72, -0.35 * sin(theta) - 0.55 * cos(theta), -0.55 * sin(theta) + 0.25 * cos(theta)))
+                if bent_p
+                else V((s * 0.92, cos(theta), -sin(theta)))
+            )
         elif skull:
             if name == "skull-crusher":
                 theta = 0.10 + 1.82 * u

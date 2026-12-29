@@ -490,7 +490,9 @@ def animate_rails(u):
         turn = pi / 2
         T, L, R = (
             (rx(-0.18), rx(1.48), rx(1.52))
-            if name == "dips"
+            if name in ("dips", "ring-dips")
+            else (rx(-0.16), rx(1.38), rx(1.42))
+            if name == "weighted-dips"
             else (rx(-0.167), rx(0.85), rx(0.38))
         )
         if assisted:

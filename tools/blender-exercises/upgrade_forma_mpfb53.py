@@ -41,8 +41,8 @@ DEFAULT_BASE = HERE / "mpfb_forma_base.blend"
 # render_clip.py ile uyumlu kamera döndürmeleri
 VIEW_YAW = {
     "kettlebell-halo": 84,
-    "seated-dip-machine": -75,
-    "plate-loaded-seated-dip-machine": -75,
+    "seated-dip-machine": -105,
+    "plate-loaded-seated-dip-machine": -105,
     "machine-triceps-extension": -75,
     "side-lying-lateral-raise": 180,
     "dumbbell-calf-raise": -75,
@@ -70,6 +70,7 @@ FLOOR_Z_OVERRIDES = {
     "close-grip-pull-ups": -1.25,
     "barbell-calf-raise": -1.125,
     "donkey-calf-raise": -1.04,
+    "ring-dips": -1.15,
 }
 
 CLEAN_TRICEPS_IDS = {
@@ -80,6 +81,21 @@ CLEAN_TRICEPS_IDS = {
     "kettlebell-skull-crusher",
     "lying-tricep-extension",
     "ez-bar-lying-tricep-extension",
+    "barbell-overhead-extension",
+    "ez-bar-overhead-extension",
+    "overhead-tricep-extension",
+    "dumbbell-tricep-extension",
+    "seated-dip-machine",
+    "plate-loaded-seated-dip-machine",
+    "kettlebell-close-grip-floor-press",
+}
+
+LATERAL_TRICEPS_IDS = {
+    "assisted-dips",
+    "ring-dips",
+    "weighted-dips",
+    "seated-dip-machine",
+    "plate-loaded-seated-dip-machine",
 }
 
 BRIDGE_GLUTE_IDS = {
@@ -339,10 +355,15 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
             r = np.linalg.norm(r_vec, axis=1)
             if bone_name.startswith("upperarm"):
                 if muscle == "triceps_brachii":
-                    if entry.get("id") in CLEAN_TRICEPS_IDS:
+                    ex_m = entry.get("id")
+                    if ex_m in LATERAL_TRICEPS_IDS:
+                        # Ön-3/4 ve yan-arka dips açılarında hem arka (long) hem dış-yan (lateral) triceps başı görünür
+                        in_seg = (t >= 0.22) & (t <= 0.88) & (r < 0.080) & (np.abs(dst_pts[:, 0]) > 0.225)
+                        face = (r_vec[:, 1] > -0.015) | ((r_vec[:, 2] > 0.008) & (r_vec[:, 1] > -0.032))
+                    elif ex_m in CLEAN_TRICEPS_IDS:
                         # Gövde/kaburga ve koltuk altı sızıntısını (|x| <= 0.225) tamamen engelle
-                        in_seg = (t >= 0.24) & (t <= 0.88) & (r < 0.075) & (np.abs(dst_pts[:, 0]) > 0.225)
-                        face = r_vec[:, 1] > -0.015
+                        in_seg = (t >= 0.22) & (t <= 0.88) & (r < 0.078) & (np.abs(dst_pts[:, 0]) > 0.225)
+                        face = r_vec[:, 1] > -0.018
                     else:
                         in_seg = (t >= 0.14) & (t <= 0.88) & (r < 0.095)
                         face = r_vec[:, 1] > 0.004
@@ -404,7 +425,7 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
                     * side_mask
                 )
                 np.maximum(pri, gmed, out=pri)
-        elif ex_id in ("barbell-pullover", "db-pullover"):
+        elif ex_id in ("barbell-pullover", "db-pullover", "bent-arm-barbell-pullover", "bent-arm-ez-bar-pullover"):
             # Sırtüstü pullover'da koltukaltı altındaki yan latissimus_dorsi kanadını birincil kırmızı vurgula
             ax = np.abs(dst_pts[:, 0])
             yy = dst_pts[:, 1]
