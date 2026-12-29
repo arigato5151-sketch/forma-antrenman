@@ -79,9 +79,9 @@ def prepare_equipment(name, scene, cam):
             'close-grip-ez-bar-bench-press': (4.0, 1.45, 1.80, .06, 2.46),
             'handstand-push-ups': (3.7,-3,1.04,.08,2.55),
             'medicine-ball-side-throw': (-4.12,-4.3,1.62,.02,2.97),
-            'jefferson-curl': (4,-3,1.1,-.075,2.35),
+            'jefferson-curl': (3.9, 1.8, 1.05, -0.15, 2.55),
             'single-leg-calf-raise': (2.11,4.1,.59,0,2.26),
-            'plate-pinch': (3.4,4.3,1.05,0,2.21),
+            'plate-pinch': (2.6, -3.9, 1.15, -0.05, 2.25),
             'crab-dips': (4,-2,1.29,.185,1.96),
             'inchworm': (4,-1.9,1.8,.24,2.23),
             'ez-bar-spider-curl': (2.18,-3.5,1.4,-.17,2.2),
@@ -234,11 +234,10 @@ def add_props(name, scene):
     if name == 'negative-pull-ups':
         # Step is beside the descent path. Only the descent is a working rep.
         box((.435,.23,-.754),(.38,.43,.58),rubber)
-    if name in ('weighted-pull-up', 'weighted-dips'):
+    if name == 'weighted-dips':
         # Track the plate in world space without inheriting its axial rotation.
-        dips = name == 'weighted-dips'
-        disc = scene.objects['Cylinder.004' if dips else 'Cylinder.001']
-        chain = scene.objects['Cylinder.005' if dips else 'Cylinder.002']
+        disc = scene.objects['Cylinder.004']
+        chain = scene.objects['Cylinder.005']
         bpy.ops.mesh.primitive_torus_add(major_radius=.151,minor_radius=.023,
                                         major_segments=36,minor_segments=10)
         belt = bpy.context.object
@@ -246,7 +245,7 @@ def add_props(name, scene):
         belt.scale = (1.25,1,1.36)
         for frame in range(1,50):
             scene.frame_set(frame)
-            belt.location = disc.matrix_world.translation + Vector((0,0,.314 if dips else .351))
+            belt.location = disc.matrix_world.translation + Vector((0,0,.314))
             belt.keyframe_insert('location',frame=frame)
         scene.frame_set(1)
         # Offset the load slightly toward the front of the thighs.
@@ -254,8 +253,12 @@ def add_props(name, scene):
             piece.delta_location.y = -.115
     if name in ('weighted-pull-up','weighted-dips','sissy-squat','shrimp-squat'):
         cam = scene.camera or bpy.data.objects['Camera']
-        cam.location = (3.9,-3.75,1.12)
-        target = Vector((0,0,.10 if name=='weighted-pull-up' else -.08))
+        if name == 'weighted-pull-up':
+            cam.location = (3.5, 2.5, 1.15)
+            target = Vector((0, 0.08, 0.12))
+        else:
+            cam.location = (3.9,-3.75,1.12)
+            target = Vector((0,0,-.08))
         cam.rotation_euler = (target-cam.location).to_track_quat('-Z','Y').to_euler()
         cam.data.ortho_scale = 2.82 if name == 'weighted-pull-up' else 2.48
 

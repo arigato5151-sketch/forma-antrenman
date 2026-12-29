@@ -938,14 +938,14 @@ if bar:
     if ez:
         for sign in [-1, 1]:
             points = [
-                (sign * x, y, 0)
-                for x, y in [
-                    (0, 0),
-                    (0.082, 0.032),
-                    (0.173, -0.029),
-                    (0.309, 0.018),
-                    (0.40, 0),
-                    (0.69, 0),
+                (sign * x, y, z)
+                for x, y, z in [
+                    (0, 0, -0.025),
+                    (0.09, 0.048, 0.042),
+                    (0.19, -0.048, -0.042),
+                    (0.32, 0.042, 0.036),
+                    (0.42, 0, 0),
+                    (0.69, 0, 0),
                 ]
             ]
             for left, right in zip(points, points[1:]):
@@ -1222,7 +1222,7 @@ for i in range(1, 97):
         F = rx(-1.3 - 0.28 * u) @ ry(s * 0.65) if squat else ry(s * 0.405)
         if upper:
             if shrug:
-                A.z += 0.067 * u
+                A.z += 0.105 * u
                 A.x -= s * 0.016 * u
             angle = 0.34 if bar else 0.04
             spread = 0.13 if not bar else 0.085
@@ -1443,7 +1443,7 @@ for v in o.data.vertices:
         )
         deltoid = min(oval((x - 0.25) / 0.068, (z - 0.539) / 0.076), x - 0.209)
         trap = min(
-            0.17 - x, x - 0.014, y - 0.036, z - 0.458 - 0.71 * x, 0.714 - z - 0.64 * x
+            0.185 - x, x - 0.012, y - 0.005, z - 0.38 - 0.65 * x, 0.73 - z - 0.58 * x
         )
         if side:
             active = min(deltoid, x - 0.247 + 0.42 * (z - 0.54))

@@ -109,6 +109,8 @@ def camera_tension():
         cam.location = (4, 1.15, 1.24)
     if name == "archer-pull-ups":
         cam.location = (1, 4, 1.2)
+    if name == "band-assisted-pull-ups":
+        cam.location = (3.2, 3.2, 1.15)
     cam.rotation_euler = (
         (
             V((0, -0.14 if core_hang else 0, 0.112 if core_hang else 0.237))
@@ -150,7 +152,11 @@ def animate_tension(u):
     P = V(
         (
             0.145 * u if comm else 0.29 * u if archer else 0,
-            0.106 if not behind else -0.18,
+            0.18
+            if name == "weighted-pull-up"
+            else 0.14
+            if name == "band-assisted-pull-ups"
+            else (0.106 if not behind else -0.18),
             lift + (0.036 if wide_h else 0),
         )
     )
@@ -177,10 +183,15 @@ def animate_tension(u):
     pose("body", P, B)
     pose("head", P + B @ V((0, 0, 0.64)), B)
     if name == "weighted-pull-up":
-        segment(
-            "plate", P + V((-0.045, 0, -0.292)), P + V((0.045, 0, -0.292)), 0.143, black
-        )
-        segment("chain", P, P + V((0, 0, -0.292)), 0.015)
+        # Bele oturan siyah ağırlık kemeri ve öndeki halkadan sarkan plaka
+        segment("belt_l", P + V((-0.14, 0.06, -0.02)), P + V((-0.14, -0.11, -0.02)), 0.024, black)
+        segment("belt_r", P + V((0.14, 0.06, -0.02)), P + V((0.14, -0.11, -0.02)), 0.024, black)
+        segment("belt_b", P + V((-0.14, 0.06, -0.02)), P + V((0.14, 0.06, -0.02)), 0.024, black)
+        segment("belt_f", P + V((-0.14, -0.11, -0.02)), P + V((0.14, -0.11, -0.02)), 0.024, black)
+        anchor_belt = V((0, P.y - 0.11, P.z - 0.02))
+        plate_pos = V((0, P.y - 0.11, P.z - 0.33))
+        segment("chain", anchor_belt, plate_pos, 0.014, steel)
+        segment("plate", plate_pos + V((-0.042, 0, 0)), plate_pos + V((0.042, 0, 0)), 0.143, black)
     for s in (-1, 1):
         knee = name == "hanging-knee-raise"
         t = -u * (
@@ -200,8 +211,11 @@ def animate_tension(u):
         ankle = limbs(s, P, T, L, L @ rx(-0.5))
         H = V((0, -0.103 + s * 0.088, 1.115)) if comm else V((s * width, 0, 1.115))
         if name == "band-assisted-pull-ups":
-            segment(str(s), (s * 0.025, 0, 1.114), ankle, 0.014)
-            segment("base" + str(s), ankle, (0, ankle.y, ankle.z - 0.054), 0.014)
+            # Direnç bandı gövdenin önünden kesintisiz inerek bardan ayaklara bağlansın.
+            mid_pt = V((s * 0.12, -0.08, P.z - 0.18))
+            segment(("band_hi", s), (s * 0.04, 0, 1.114), mid_pt, 0.020, black)
+            segment(("band_lo", s), mid_pt, ankle, 0.020, black)
+            segment("base" + str(s), ankle, (0, ankle.y, ankle.z - 0.054), 0.020, black)
         A = P + B @ V((s * 0.212, 0.025, 0.535))
         turn = pi / 2 if comm or name == "neutral-grip-pull-ups" else pi if name == "chin-ups" else 0
         pole = V((s*.16, .43, -1))
@@ -236,6 +250,7 @@ if not hanging:
     if "anterior_deltoid" in targets:
         rear = False
     one = one or name in (
+        "band-shoulder-external-rotation",
         "cable-external-rotation",
         "cable-lateral-raise",
         "cable-tricep-kickback",
@@ -290,6 +305,14 @@ def setup_cables():
             rod((0, -0.57, 1.55), anchor, 0.029, steel)
         else:
             pad((0, -0.963, 0.01), (0.57, 0.066, 0.38), -0.16)
+    if name == "band-shoulder-external-rotation":
+        rod((-0.98, -0.36, -0.95), (-0.98, -0.36, 0.90), 0.030, steel)
+        rod((-1.02, -0.36, 0.29), (-0.94, -0.36, 0.29), 0.045, black)
+    if name == "kneeling-cable-row":
+        rod((0, -1.18, -0.52), (0, -1.18, 1.15), 0.034, steel)
+        pad((0, -1.18, -0.52), (0.42, 0.36, 0.04))
+        rod((0, -1.18, 0.375), (0, -1.14, 0.375), 0.022, steel)
+        pad((0, 0.14, -0.51), (0.65, 0.95, 0.03))
     if not (trx or band or dual):
         rod(anchor - V((0.043, 0, 0)), anchor + V((0.043, 0, 0)), 0.068, black)
 
@@ -297,16 +320,16 @@ def setup_cables():
 def camera_cables():
     cam.location = (3.64, 2.87, 1.58) if rear else (3.4, -3.04, 1.25)
     if external:
-        cam.location = (2.11, 3.85, 2)
+        cam.location = (1.8, 3.6, 1.75) if name == "band-shoulder-external-rotation" else (2.11, 3.85, 2)
     if trx:
         cam.location = (4.3, 2.24 if rear else -2.24, 1.37)
     if name == "trx-bicep-curl":
         cam.location = (2.2, -2.1, 4.8)
     focus = V(
         (
-            0,
-            -0.28 if seated_row else -0.11,
-            0.42 if latpull else 0.128 if seated_row or "overhead" in name else 0.015,
+            -0.20 if name == "band-shoulder-external-rotation" else 0,
+            -0.15 if name == "band-shoulder-external-rotation" else (-0.28 if seated_row else -0.11),
+            0.15 if name == "band-shoulder-external-rotation" else (0.42 if latpull else 0.128 if seated_row or "overhead" in name else 0.015),
         )
     )
     cam.rotation_euler = (focus - cam.location).to_track_quat("-Z", "Y").to_euler()
@@ -461,9 +484,6 @@ def animate_cables(u):
             segment(s, target, H, 0.014 if band else 0.008)
     if name == "band-pull-apart":
         segment("band", hands[-1], hands[1], 0.015)
-    if band and external:
-        segment("elastic", hands[-1], hands[1], 0.012)
-        return
     if dual:
         return
     middle = hands[1] if one else (hands[-1] + hands[1]) * 0.5
@@ -484,7 +504,10 @@ def animate_cables(u):
             segment(
                 ("link", s), hands[s], middle, 0.016, black if not direct else steel
             )
-    segment("wire", middle, anchor, 0.014 if band else 0.008)
+    if name == "band-shoulder-external-rotation":
+        segment("wire", middle, anchor, 0.018, black)
+    else:
+        segment("wire", middle, anchor, 0.014 if band else 0.008)
 
 
 def suspension(u):

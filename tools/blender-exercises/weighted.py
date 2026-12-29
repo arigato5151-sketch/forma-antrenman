@@ -123,7 +123,6 @@ if wrist_move:
     chair = True
 if squeeze or wrist_move:
     shared = name in (
-        "kettlebell-reverse-wrist-curl",
         "svend-press",
         "single-db-svend-press",
         "kettlebell-svend-press",
@@ -151,8 +150,9 @@ def setup_weighted():
         pad((0, -0.07, -0.149), (0.34, 0.36, 0.08))
         support((0, -0.08, -0.18), -0.51)
     if "preacher" in name:
-        pad((0, -0.091, 0.309), (0.54, 0.045, 0.294), -0.74)
-        support((0, -0.17, 0.215), -0.51)
+        pad((0, -0.13, 0.28), (0.56, 0.075, 0.38), -0.74)
+        support((0, -0.22, 0.16), -0.51)
+        rod((0, -0.08, -0.51), (0, -0.22, -0.51), 0.028, steel)
     for side_w in (-1, 1):
         if (one and side_w < 0) or (shared and not kettlebell):
             for child in list(grips[side_w].children):
@@ -206,6 +206,8 @@ def camera_weighted():
     cam.location = (3, 3.7, 2.4 if bent else 1.3) if pull else (3.4, -3.9, 1.36)
     if kettlebell and not pull and not extension:
         cam.location = (1.22, -4.8, 1.43)
+    if name == "barbell-preacher-curl":
+        cam.location = (2.1, -4.3, 1.35)
     if name == "one-arm-kettlebell-bicep-curl":
         cam.location = (-2.35, -4.6, 1.15)
     if kick:
@@ -297,8 +299,12 @@ def animate_weighted(u):
                 delta = V((s * 0.018, -0.35, -0.435))
         elif pull:
             if shrug:
-                A += B @ V((0, 0.033 * u, 0.068 * u))
-                delta = V((s * 0.109, -0.07, -0.613))
+                if name == "chest-supported-dumbbell-shrug":
+                    A += B @ V((0, 0.055 * u, 0.125 * u))
+                    delta = V((s * 0.109, -0.07, -0.60 + 0.04 * u))
+                else:
+                    A += B @ V((0, 0.033 * u, 0.068 * u))
+                    delta = V((s * 0.109, -0.07, -0.613))
             elif upright:
                 delta = V((s * 0.01, -0.239, -0.574 + 0.49 * u))
                 pole = V((s, 0, 0.58))
@@ -582,14 +588,16 @@ def animate_grip(u):
                 else 0.175
                 if ez
                 else 0.24
-                if name == "dumbbell-wrist-curl"
+                if name in ("dumbbell-wrist-curl", "kettlebell-reverse-wrist-curl")
                 else 0.204
             )
             E = A + V((0, -0.023, -0.298))
             direction = V((s * width - E.x, -0.33, -0.017)).normalized()
             wrist = E + direction * 0.269
-            bend = 0.0 if (one and s < 0) else (0.78 - 1.59 * u)
-            H = wrist + rx(bend) @ direction * 0.052
+            wide_wrist = name in ("cable-wrist-curl", "kettlebell-reverse-wrist-curl")
+            bend = 0.0 if (one and s < 0) else ((0.85 - 1.75 * u) if wide_wrist else (0.78 - 1.59 * u))
+            reach_w = 0.085 if wide_wrist else 0.052
+            H = wrist + rx(bend) @ direction * reach_w
             U = V((s * 0.149, -0.032, -0.257)).rotation_difference(E - A).to_matrix()
             F = (
                 V((s * 0.159, -0.062, -0.294))

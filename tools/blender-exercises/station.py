@@ -58,6 +58,7 @@ standing = (
 )
 inclined = name == "chest-supported-smith-machine-row"
 seated_chest_row = name == "chest-supported-machine-row"
+preacher_m = name == "machine-preacher-curl"
 rear_view = bool(
     targets.intersection(
         {
@@ -129,19 +130,23 @@ def setup_station():
         rod((0, -0.63, -0.53), (0, -0.63, 1.408), 0.031, steel)
         rod((0, -0.63, 1.408), (0, -0.074, 1.408), 0.026, steel)
         rod((-0.265, -0.327, 0.118), (0.265, -0.327, 0.118), 0.063, black)
-    if "preacher" in name:
+    if preacher_m:
+        # Scott kol destek pedi üst kolların tam altında ve önünde
+        pad((0, -0.17, 0.27), (0.58, 0.075, 0.38), -0.68)
+        support((0, -0.28, 0.14), -0.536)
+    elif "preacher" in name:
         pad((0, -0.104, 0.282), (0.517, 0.049, 0.253), -0.69)
     if not smith and not pulldown and not name.startswith("bodyweight"):
         for s in (-1, 1):
-            y0 = -0.78 if seated_chest_row else -0.73 if inclined or reverse else 0.352
-            z_top = 0.54 if seated_chest_row else 0.702
+            y0 = -0.34 if preacher_m else -0.78 if seated_chest_row else -0.73 if inclined or reverse else 0.352
+            z_top = 0.20 if preacher_m else 0.54 if seated_chest_row else 0.702
             rod(
                 (s * 0.507, y0, -0.947 if standing or inclined else -0.537),
                 (s * 0.507, y0, z_top),
                 0.029,
                 steel,
             )
-            rod((s * 0.507, y0, z_top), (s * 0.507, y0, 0.417), 0.048, black)
+            rod((s * 0.507, y0, z_top), (s * 0.507, y0, 0.417 if not preacher_m else 0.04), 0.048, black)
 
 
 def camera_station():
@@ -158,6 +163,10 @@ def camera_station():
             focus.z = 0.171 if standing else 0.389
         if smith:
             size = max(size, 2.66)
+        if name == "machine-preacher-curl":
+            cam.location = (2.3, -3.9, 1.35)
+            focus = V((0, -0.22, 0.14))
+            size = 2.08
         if name == "smith-machine-reverse-grip-bent-over-row":
             cam.location = (4.0, 1.5, 1.55)
             focus = V((0, -0.22, -0.05))
@@ -275,10 +284,19 @@ def animate_station(u):
             H = V((s * 0.175, -0.205, -0.042 + 0.471 * u))
             pole = V((s, 0, 0.5))
         elif lateral:
-            t = 0.194 + 1.334 * u
-            H = A + V((s * 0.483 * sin(t), -0.306, -0.483 * cos(t)))
-            pole = V((s, -0.05, -0.53))
-            turn = pi / 2
+            if name == "single-arm-plate-loaded-lateral-raise":
+                # Kol yana ve tam omuz hizasına (yere paralel) kalksın; üst kol pedi ekle
+                t = 0.16 + 1.42 * u
+                H = A + V((s * 0.56 * sin(t), -0.12, -0.56 * cos(t)))
+                pole = V((s * 0.4, 0.7, -0.5))
+                turn = pi / 2
+                E_pad = A.lerp(H, 0.52)
+                segment(("arm_pad", s), E_pad - V((0, 0.07, 0)), E_pad + V((0, 0.07, 0)), 0.048, black)
+            else:
+                t = 0.194 + 1.334 * u
+                H = A + V((s * 0.483 * sin(t), -0.306, -0.483 * cos(t)))
+                pole = V((s, -0.05, -0.53))
+                turn = pi / 2
         elif name == "chest-press-machine":
             H = A + V((s * (0.181 - 0.155 * u), -0.217 - 0.406 * u, -0.078 + 0.036 * u))
         elif "dip" in name:
@@ -291,9 +309,14 @@ def animate_station(u):
             )
             turn = pi / 2
         elif "curl" in name or "extension" in name:
-            t = 0.74 + 1.83 * (u if "curl" in name else 1 - u)
-            H = A + V((s * 0.019, -0.211 - 0.318 * sin(t), -0.203 - 0.318 * cos(t)))
-            pole = V((s * 0.27, -0.383, -0.94))
+            if preacher_m:
+                t = 0.65 + 1.85 * u
+                H = A + V((s * 0.02, -0.22 - 0.30 * sin(t), -0.18 - 0.30 * cos(t)))
+                pole = V((s * 0.27, -0.383, -0.94))
+            else:
+                t = 0.74 + 1.83 * (u if "curl" in name else 1 - u)
+                H = A + V((s * 0.019, -0.211 - 0.318 * sin(t), -0.203 - 0.318 * cos(t)))
+                pole = V((s * 0.27, -0.383, -0.94))
         else:
             t = -0.203 + (1.605 if name == "pec-deck" else 1.737) * (
                 u if reverse else 1 - u
@@ -319,7 +342,9 @@ def animate_station(u):
             segment(s, H, top, 0.019)
         else:
             link = (
-                V((s * 0.44, -0.78, 0.36))
+                V((s * 0.507, -0.34, 0.04))
+                if preacher_m
+                else V((s * 0.44, -0.78, 0.36))
                 if seated_chest_row
                 else V((s * 0.507, -0.73 if inclined or reverse else 0.352, 0.549))
             )
@@ -569,6 +594,14 @@ def build_lower():
     elif prone_curl:
         pad((0, -0.13, -0.181), (0.349, 0.076, 1.27), pi / 2)
         support((0, -0.14, -0.211), -0.7)
+    elif name == "seated-leg-curl":
+        pad((0, -0.03, -0.158), (0.37, 0.34, 0.075))
+        support((0, 0.05, -0.19), -0.536)
+        pad((0, 0.165, 0.221), (0.29, 0.084, 0.665))
+        # Üst uyluk sabitleme pedi (lap pad) ve iki yan bağlantı kolu
+        pad((0, -0.31, 0.125), (0.46, 0.12, 0.095))
+        for s in (-1, 1):
+            rod((s * 0.24, -0.31, 0.125), (s * 0.24, -0.12, -0.158), 0.022, steel)
     elif not calf_move or sit_calf:
         seat(not hip_move)
         if sit_calf:
@@ -596,6 +629,9 @@ def lower_camera():
     if prone_curl:
         cam.location = (2.4, 1.87, 3.04)
         return V((0, 0, 0.036)), 2.26
+    if name == "seated-leg-curl":
+        cam.location = (4.0, 1.45, 0.32)
+        return V((0, -0.25, -0.05)), 2.15
     if calf_move and not sit_calf:
         cam.location = (2.06, 4.6, 1.13)
         return V((0, -0.25 if donkey else 0, -0.26 if donkey else 0)), 2.27

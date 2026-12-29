@@ -177,7 +177,7 @@ def animate_training(u):
         if rdl
         else 1.136 * u
         if through
-        else 1.602 * u
+        else 1.95 * u
         if name == "jefferson-curl"
         else 1.99 - .53 * u
         if fold
@@ -200,14 +200,18 @@ def animate_training(u):
     P = V(
         (
             0.126 * u if bandwalk else 0,
-            0.45 * sin(angle) - 0.4 * sin(shin),
+            0.08 * u if name == "jefferson-curl" else (0.45 * sin(angle) - 0.4 * sin(shin)),
             0.45 * cos(angle) + 0.4 * cos(shin) - 0.85,
         )
     )
     B = rx(pitch)
     if sidebend:
         B = Matrix.Rotation(0.56 * (2 * u - 1 if equipment == "body" else u), 3, "Y")
-    pose_torso(P, B, rx(pitch * 0.8) if pitch else B)
+    pose_torso(
+        P,
+        B,
+        rx(pitch * (1.15 if name == "jefferson-curl" else 0.8)) if pitch else B,
+    )
     feet = {}
     for s in (-1, 1):
         A = P + B @ V((s * 0.212, 0.025, 0.535))
@@ -269,13 +273,17 @@ def animate_training(u):
             H.z = A.z - .60 + .21*u
             grip_load(s, A, H, B)
         elif rdl or name == "jefferson-curl":
-            H = A + V(
-                (
-                    s * (0.093 if not shared else -0.152),
-                    -0.167 if kickstand else -0.069,
-                    -0.591,
+            if name == "jefferson-curl":
+                # Başlangıçtan itibaren tek dambıl önde sarkarak iner
+                H = A + V((s * -0.152, -0.04, -0.62))
+            else:
+                H = A + V(
+                    (
+                        s * (0.093 if not shared else -0.152),
+                        -0.167 if kickstand else -0.069,
+                        -0.591,
+                    )
                 )
-            )
             grip_load(s, A, H, B, turn=0 if shared else pi / 2)
         elif sidebend:
             H = A + B @ V((s * 0.096, -0.073, -0.611))

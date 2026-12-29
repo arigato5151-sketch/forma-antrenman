@@ -59,7 +59,7 @@ def muscle_zones(x, y, z, minimum=min):
         "posterior_deltoid": minimum(shoulder, y - 0.049),
         "lateral_deltoid": minimum(shoulder, x - 0.249 + 0.42 * (z - 0.54)),
         "trapezius": minimum(
-            0.17 - x, x - 0.014, y - 0.036, z - 0.458 - 0.71 * x, 0.714 - z - 0.64 * x
+            0.185 - x, x - 0.012, y - 0.005, z - 0.38 - 0.65 * x, 0.73 - z - 0.58 * x
         ),
         "latissimus_dorsi": minimum(
             y - 0.029, 0.19 - x, x - 0.035, 0.48 - z, z - 0.167 - abs(x - 0.073) * 0.98

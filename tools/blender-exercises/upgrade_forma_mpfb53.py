@@ -45,7 +45,6 @@ VIEW_YAW = {
     "seated-dip-machine": -75,
     "plate-loaded-seated-dip-machine": -75,
     "machine-triceps-extension": -75,
-    "plate-pinch": 48,
     "side-lying-lateral-raise": 180,
     "dumbbell-calf-raise": -75,
     "upright-row": -107,
@@ -67,6 +66,9 @@ FLOOR_Z_OVERRIDES = {
     "rings-inverted-row": -0.215,
     "half-kneeling-hip-flexor-rock": -0.635,
     "low-lunge-to-half-split": -0.655,
+    "deficit-deadlift": -1.034,
+    "jefferson-curl": -1.10,
+    "kneeling-cable-row": -0.525,
 }
 
 
@@ -540,6 +542,12 @@ def retarget_frame(forma_arm, mpfb_rig, pelvis_local_z, scale_factor, grip_targe
             h_dir = f_tail(h_forma) - f_head(h_forma)
         else:
             h_dir = fore_dir
+        if exercise_id in ("cable-wrist-curl", "kettlebell-reverse-wrist-curl"):
+            # Belirgin bilek ekstansiyonu <-> tam fleksiyon hareketi
+            f_cur = bpy.context.scene.frame_current
+            u_cur = 0.5 - 0.5 * math.cos((f_cur - 1) * math.pi / 48.0)
+            wrist_ang = (-0.65 + 1.35 * u_cur) if exercise_id == "kettlebell-reverse-wrist-curl" else (0.65 - 1.35 * u_cur)
+            h_dir = Matrix.Rotation(wrist_ang, 3, grip_axis_w) @ fore_dir
         if h_dir.length > 1e-5 and middle in mpfb_rig.pose.bones:
             palm_dir = h_dir.normalized()
             rotate_segment_world(mpfb_rig, hand, middle, palm_dir)

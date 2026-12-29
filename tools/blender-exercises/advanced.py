@@ -328,6 +328,9 @@ def other_camera():
                 (4, -0.49, 1.03) if name == "wall-push-ups" else (3.84, -1.433, 1.04)
             )
             return V((0, 0, 0.04)), 2.48
+        if name == "banded-push-up":
+            cam.location = (3.5, -2.3, 1.35)
+            return V((0, 0.0, 0.35)), 2.45
         if name == "stability-ball-push-up-hands-on-ball":
             cam.location = (3.92, -0.64, -1.94)
         return V((0, 0, 0.423)), 2.548
@@ -505,7 +508,7 @@ def floor_motion(u):
                 thigh = rx(-0.336 + 0.54 * s * (u - 0.5))
                 shin = rx(1.325)
             if s > 0 and "hydrant" in name:
-                thigh = Matrix.Rotation(-1.271 * u, 3, "Y")
+                thigh = Matrix.Rotation(-1.48 * u, 3, "Y")
                 shin = thigh @ shin
                 foot = shin
             if s > 0 and name in ("bird-dog", "glute-kickback"):
@@ -627,8 +630,11 @@ def floor_motion(u):
         if open_hand:
             reach(s, A, W, V((s * 0.68, 1, 0)), hand)
             if name == "banded-push-up":
-                peak = P + B @ V((0, 0.163, 0.421))
-                segment(("loop", s), W, peak, 0.013)
+                # Direnç bandı kürek kemiklerinin dışından geçip avuçlara uzansın.
+                mid_back = P + B @ V((0, 0.21, 0.43))
+                sh_out = P + B @ V((s * 0.24, 0.15, 0.43))
+                segment(("loop_a", s), W, sh_out, 0.020, black)
+                segment(("loop_b", s), sh_out, mid_back, 0.020, black)
         else:
             W.z = 0.172 if roll else 0.087
             if roll:
@@ -644,7 +650,17 @@ def floor_motion(u):
                 W += V((0, 0.379 * u, 0.339 * u))
             grip_load(s, A, W, B, turn=0 if roll else pi / 2)
     if name == "banded-fire-hydrant":
-        segment("loop", knees[-1], knees[1], 0.018)
+        # İki uyluğu diz üstünden çevreleyen 4 parçalı kapalı mini direnç bandı
+        a = (P + V((-0.113, 0, 0))).lerp(knees[-1], 0.82)
+        c = (P + V((0.113, 0, 0))).lerp(knees[1], 0.82)
+        mid = (a + c) * 0.5
+        span = (c - a)
+        dir_n = span.normalized() if span.length > 1e-4 else V((1, 0, 0))
+        off_y = V((0, 0.085, 0))
+        off_z = dir_n.cross(V((0, 1, 0))).normalized() * 0.085
+        pts = [a - off_z, a + off_y, c + off_y, c + off_z]
+        for j in range(4):
+            segment(("loop", j), pts[j], pts[(j + 1) % 4], 0.022, black)
 
 
 side_set = [
@@ -947,7 +963,20 @@ def lateral_floor(u):
         else:
             grip_load(s, A, H, B)
     if name.startswith("banded"):
-        segment("elastic", knees[-1], knees[1], 0.016)
+        # Dizlerin hemen üstünden iki uyluğu saran 4 parçalı kapalı mini direnç bandı
+        a = (P + V((0.113, 0, -0.113))).lerp(knees[-1], 0.82)
+        c = (P + V((-0.113, 0, 0.113))).lerp(knees[1], 0.82)
+        span = c - a
+        dir_n = span.normalized() if span.length > 1e-4 else V((0, 0, 1))
+        perp = dir_n.cross(V((0, 1, 0)))
+        if perp.length < 1e-4:
+            perp = V((1, 0, 0))
+        perp.normalize()
+        o1 = V((0, 0.08, 0))
+        o2 = perp * 0.085
+        pts = [a - o2, a + o1, c + o1, c + o2]
+        for j in range(4):
+            segment(("elastic", j), pts[j], pts[(j + 1) % 4], 0.022, black)
 
 
 def bridge_floor(u):
@@ -1014,6 +1043,11 @@ def setup_more():
         setup_weighted()
     if name == "kettlebell-tibialis-raise" or wrist_move:
         seat(False)
+    if name == "cable-wrist-curl":
+        # Öne yerleştirilen alt makara kulesi
+        rod((0, -1.04, -0.51), (0, -1.04, 0.95), 0.032, steel)
+        pad((0, -1.04, -0.51), (0.38, 0.32, 0.04))
+        rod((-0.04, -0.96, -0.36), (0.04, -0.96, -0.36), 0.065, black)
     if name == "kettlebell-tibialis-raise":
         one = True
     if name == "box-jump":
@@ -1023,6 +1057,9 @@ def setup_more():
         pad((0, -0.764, -0.138), (0.444, 0.082, 0.348))
     if name == "muscle-ups":
         rod((-0.8, 0, 0.366), (0.8, 0, 0.366), 0.02, steel)
+        for s in (-1, 1):
+            rod((s * 0.80, 0, -1.85), (s * 0.80, 0, 0.366), 0.032, steel)
+            rod((s * 0.80, -0.45, -1.85), (s * 0.80, 0.45, -1.85), 0.038, black)
     if name == "ski-erg":
         for s in (-1, 1):
             rod((s * 0.412, -0.858, -0.93), (s * 0.412, -0.858, 1.34), 0.029, steel)
@@ -1033,8 +1070,8 @@ def more_camera():
     if "wrist" in name or "pinch" in name:
         cam.location = (2.65, -3.54, 2.87)
     if name == "kettlebell-tibialis-raise":
-        cam.location = (3.1, -2.72, -0.242)
-        return V((0, -0.39, -0.196)), 1.356
+        cam.location = (3.1, -2.6, 0.45)
+        return V((0, -0.45, -0.22)), 1.85
     if name == "pilates-roll-down":
         cam.location = (2.39, 3.78, 2.943)
     if name == "wrist-roller":
@@ -1061,9 +1098,15 @@ def more_camera():
 def more_motion(u):
     if wrist_move:
         animate_grip(u)
-        w = V((0, -0.56, 0.177 - 0.069 * sin(0.78 - 1.59 * u)))
-        segment("bar", w - V((0.281, 0, 0)), w + V((0.281, 0, 0)), 0.016)
-        segment("wire", w, (0, -0.946, -0.45))
+        if name == "cable-wrist-curl":
+            bend = 0.85 - 1.75 * u
+            w = V((0, -0.57 + 0.04 * u, 0.16 - 0.085 * sin(bend)))
+            segment("bar", w - V((0.26, 0, 0)), w + V((0.26, 0, 0)), 0.016, steel)
+            segment("wire", w, (0, -0.96, -0.36), 0.009, steel)
+        else:
+            w = V((0, -0.56, 0.177 - 0.069 * sin(0.78 - 1.59 * u)))
+            segment("bar", w - V((0.281, 0, 0)), w + V((0.281, 0, 0)), 0.016)
+            segment("wire", w, (0, -0.946, -0.45))
         return
     muscle = "muscle-up" in name
     turk = "turkish" in name
@@ -1075,10 +1118,11 @@ def more_motion(u):
     B = rx(0)
     thigh = shin = 0
     if muscle:
-        P = V((0, 0.215 - 0.284 * phase(u, 0.58, 0.92), -0.736 + 1.128 * u))
-        B = rx(0.42 * sin(pi * phase(u, 0.49, 0.97)))
-        thigh = -0.42 * sin(pi * u)
-        shin = 0.414 * u
+        trans = phase(u, 0.38, 0.72)
+        P = V((0, 0.16 + 0.06 * sin(pi * trans) + 0.02 * u, -0.82 + 1.26 * u))
+        B = rx(0.42 * sin(pi * trans) + 0.08 * u)
+        thigh = -0.35 * sin(pi * u)
+        shin = 0.35 * sin(pi * u)
     elif jump:
         if name == "jumping-jacks":
             P.z = 0.151 * sin(pi * u) - 0.061 * u
@@ -1112,6 +1156,18 @@ def more_motion(u):
         B = Matrix.Rotation(-0.947 * u, 3, "Y") @ rx(0.376 * u) @ rz(-0.551 * u)
     elif name == "kettlebell-tibialis-raise":
         thigh = -1.57
+    elif name == "plate-pinch":
+        bend = 1 - u
+        thigh = -0.35 * bend
+        shin = 0.22 * bend
+        P = V(
+            (
+                0,
+                0.45 * sin(0.35 * bend) - 0.40 * sin(0.22 * bend),
+                0.45 * cos(0.35 * bend) + 0.40 * cos(0.22 * bend) - 0.85,
+            )
+        )
+        B = rx(0.25 * bend)
     elif name == "pilates-roll-down":
         B = rx(1.824 * u)
     elif name == "rowing-machine":
@@ -1159,7 +1215,8 @@ def more_motion(u):
         if name == "jumping-jacks":
             T = L = Matrix.Rotation(-s * 0.392 * u, 3, "Y")
         if name == "kettlebell-tibialis-raise" and s > 0:
-            R = rx(-0.455 * u)
+            L = rx(-0.78)
+            R = rx(0.32 - 0.92 * u)
         if name == "rowing-machine":
             solve_leg(s, P + V((s * 0.113, 0, 0)), V((0, -0.706, -0.159)), -0.79)
         elif name == "plyo-lunge":
@@ -1287,7 +1344,7 @@ def more_motion(u):
             H = C + B @ V((s * 0.158, 0, 0))
             prop("ball", C + B @ V((0, -0.503 * phase(u, 0.835, 1), 0)), 0.155)
         elif name == "plate-pinch":
-            H = A + V((s * 0.123, -0.047 - 0.237 * u, -0.61 + 0.087 * u))
+            H = A + V((s * 0.16, -0.05, -0.61 + 0.06 * u))
             C = H - V((0, 0, 0.125))
             segment(s, C - V((0.026, 0, 0)), C + V((0.026, 0, 0)), 0.134, steel)
         elif name == "wrist-roller":
@@ -1309,4 +1366,4 @@ def more_motion(u):
             key(bells[1], C, rx(pi))
         if s == 1 and name == "kettlebell-tibialis-raise":
             ankle = P + V((0.113, 0, 0)) + T @ V((0.034, 0, -0.45)) + L @ V((0.029, 0, -0.4))
-            key(bells[1], ankle + R @ V((0, -0.132, -0.026)), R)
+            key(bells[1], ankle + R @ V((0, -0.14, 0.02)), R)
