@@ -51,9 +51,13 @@ def prepare_equipment(name, scene, cam):
             cam.location = (4, -2.7, 0.86)
             cam.rotation_euler = (Vector((0, -.20, -.10)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
             cam.data.ortho_scale = 2.65
-    if name in ('trx-lunge','straight-arm-pulldown','banded-terminal-knee-extension'):
-        cam.location = (4.2,-2.1,1.1)
-        cam.rotation_euler = (Vector((0,-.33,.20))-cam.location).to_track_quat('-Z','Y').to_euler()
+    if name == 'straight-arm-pulldown':
+        cam.location = (3.8, 2.3, 1.35)
+        cam.rotation_euler = (Vector((0, -0.35, 0.25)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+        cam.data.ortho_scale = 2.96
+    elif name in ('trx-lunge', 'banded-terminal-knee-extension'):
+        cam.location = (4.2, -2.1, 1.1)
+        cam.rotation_euler = (Vector((0, -.33, .20)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
         cam.data.ortho_scale = 2.96
     if name in ('sled-row','floor-press'):
         cam.data.ortho_scale *= 1.19

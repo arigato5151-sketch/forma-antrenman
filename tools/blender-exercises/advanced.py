@@ -116,7 +116,9 @@ def lift(u):
     elif jerk:
         bend = 0.546 * sin(pi * min(1, u / 0.54))
     elif not swinging and name not in ("muscle-snatch", "kettlebell-sumo-high-pull"):
-        if name in ("hang-clean", "snatch"):
+        if name == "snatch":
+            bend += 1.38 * phase(u, 0.48, 0.90)
+        elif name == "hang-clean":
             bend += 0.85 * phase(u, 0.50, 0.92)
         else:
             bend += (0.33 if "power" in name or "split" in name else 0.764) * sin(
@@ -185,17 +187,28 @@ def lift(u):
             catch_target = (
                 P + V((0.24, -0.22, 0.54))
                 if name == "kettlebell-swing-clean" and s > 0
+                else P + V((s * width, -0.14, 0.62))
+                if name == "snatch"
                 else P + V((s * width, -0.236, 0.575))
             )
             H = start.lerp(catch_target, catch)
             if name == "kettlebell-sumo-high-pull":
                 H.z -= 0.129 * catch
-            H = H.lerp(P + V((s * width, -0.044, 1.147)), overhead)
-            if snatch:
+            overhead_target = (
+                P + V((s * width, -0.02, 1.15))
+                if name == "snatch"
+                else P + V((s * width, -0.044, 1.147))
+            )
+            H = H.lerp(overhead_target, overhead)
+            if snatch and name != "snatch":
                 H.y -= .12 * sin(pi * overhead)
             # Spread elbow turnover over the entire catch, rather than the last few frames.
             turnover = catch if snatch or "clean-and-press" in name else phase(catch, 0.38, 0.92)
-            pole = V((s * 0.878, 0.362, 0.53 - 1.348 * turnover))
+            pole = (
+                V((s * 0.95, 0.20, 0.95 - 1.55 * turnover))
+                if name == "snatch"
+                else V((s * 0.878, 0.362, 0.53 - 1.348 * turnover))
+            )
         if (name.startswith("one-arm") or name in ("dumbbell-snatch", "kettlebell-swing-clean")) and s < 0:
             H = A + V((-0.168, 0.185, -0.545))
         H = grip_load(s, A, H, B, pole, 0, catch > 0.55 and not swinging)
@@ -331,6 +344,9 @@ def other_camera():
         if name == "banded-push-up":
             cam.location = (3.5, -2.3, 1.35)
             return V((0, 0.0, 0.35)), 2.45
+        if name == "thread-the-needle-flow":
+            cam.location = (3.4, -2.6, 1.65)
+            return V((0, -0.05, 0.32)), 2.45
         if name == "stability-ball-push-up-hands-on-ball":
             cam.location = (3.92, -0.64, -1.94)
         return V((0, 0, 0.423)), 2.548
@@ -399,6 +415,10 @@ def floor_motion(u):
         P = V((0, 0.231, 0.534 if not crawl else 0.598))
         B = rx(pi / 2)
         wy = -0.32
+        if name == "thread-the-needle-flow":
+            roll_t = 0.68 - 1.52 * u
+            P = V((0, 0.231, 0.534 - 0.12 * u))
+            B = rx(pi / 2) @ rz(roll_t)
     if roll:
         t = 0.195 + 1.065 * u
         P = V((0, 0.594, 0.083)) + rx(t) @ V((0, 0, 0.45))
@@ -617,9 +637,15 @@ def floor_motion(u):
         if name == "bird-dog" and s < 0:
             W = A + V((-.055, -.016-.542*sin(pi*u/2), -.515*cos(pi*u/2)))
             hand = rx(.34*u) @ hand
-        if name == "thread-the-needle-flow" and s > 0:
-            W = A + V((.055-.55*u, -.016, -.515+.318*u))
-            hand = rz(-1.22*u) @ hand
+        if name == "thread-the-needle-flow":
+            if s > 0:
+                W_top = A + V((0.35, -0.04, 0.46))
+                W_mid = V((0.20, -0.32, 0.14))
+                W_bot = V((-0.34, -0.24, 0.05))
+                W = ((1 - u) ** 2) * W_top + 2 * (1 - u) * u * W_mid + (u ** 2) * W_bot
+                hand = rz(-1.22 * u) @ hand
+            else:
+                W = V((-0.267, -0.32, 0.044))
         if name == "worlds-greatest-stretch" and s > 0:
             turn = phase(u,.49,1)
             W = A + V((.055+.48*sin(2.97*turn), .024, -.503*cos(2.97*turn)))
@@ -728,9 +754,12 @@ def back_camera():
             cam.location = (-3.8, -0.57, 2.65)
         if name == "side-lying-hip-adduction":
             cam.location = (3.1, -1.03, 2.56)
-    if name in ("pilates-leg-pull-back","reverse-tabletop-hip-pulses"):
-        cam.location = (4,-1.4,.89)
-        return V((0,-.07,.22)),2.17
+    if name == "pilates-leg-pull-back":
+        cam.location = (3.3, 1.75, 1.05)
+        return V((0, 0.05, 0.22)), 2.22
+    if name == "reverse-tabletop-hip-pulses":
+        cam.location = (4, -1.4, 0.89)
+        return V((0, -0.07, 0.22)), 2.17
     if name in ("ball-leg-curl","trx-hamstring-curl"):
         cam.location = (4,-1.28,.85)
         return V((0,0,.14)),2.36
@@ -986,7 +1015,10 @@ def bridge_floor(u):
     lift = 0.223 if curl else 0.321 * u if high else 0.249 * u
     P = V((0, 0, lift))
     B = rx(-pi / 2 - 0.447 * u if not curl else -1.932)
-    if "pilates" in name or "tabletop" in name:
+    if name == "pilates-leg-pull-back":
+        P = V((0, 0, 0.34))
+        B = rx(-1.18)
+    elif "pilates" in name or "tabletop" in name:
         B = rx(-1.124 - 0.314 * u)
     pose_torso(P, B)
     for s in (-1, 1):
@@ -1010,6 +1042,10 @@ def bridge_floor(u):
                     edge = heel + V((side*.062,0,0))
                     segment((s,side),edge,(s*.173,-.861,1.268),.012,steel)
                 segment(("sling",s),heel-V((.07,0,0)),heel+V((.07,0,0)),.022,black)
+        elif name == "pilates-leg-pull-back":
+            from math import acos
+            T = rx(-acos((P.z + 0.07) / 0.85) - (0.62 * u if s > 0 else 0))
+            limbs(s, P, T, T, T)
         elif "pilates" in name:
             from math import acos
             T = rx(-acos((P.z-.013)/.85) - (.70*u if s>0 else 0))
@@ -1025,8 +1061,8 @@ def bridge_floor(u):
             # Grip the stationary handles clear of the moving lap pad.
             H = V((s * .344, .21, .12))
         if "pilates" in name or "tabletop" in name:
-            W = V((s*.257,.57,-.086))
-            reach(s,A,W,V((s*.42,1,0)),rx(-pi/2) @ rz(-s*pi/2))
+            W = V((s * 0.24, 0.52, -0.07)) if name == "pilates-leg-pull-back" else V((s * 0.257, 0.57, -0.086))
+            reach(s, A, W, V((s * 0.42, 1, 0)), rx(-pi / 2) @ rz(-s * pi / 2))
             continue
         if "press" in name and s > 0:
             H = A + V((0.162 - 0.123 * u, -0.132, 0.185 + 0.404 * u))

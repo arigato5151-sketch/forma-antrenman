@@ -41,7 +41,6 @@ DEFAULT_BASE = HERE / "mpfb_forma_base.blend"
 # render_clip.py ile uyumlu kamera döndürmeleri
 VIEW_YAW = {
     "kettlebell-halo": 84,
-    "seated-dumbbell-tricep-extension": -58,
     "seated-dip-machine": -75,
     "plate-loaded-seated-dip-machine": -75,
     "machine-triceps-extension": -75,

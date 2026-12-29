@@ -665,6 +665,7 @@ db = name.startswith("dumbbell") or (upper and name != "bodyweight-lateral-raise
 if legs:
     open_hand = name in [
         "pilates-leg-pull-back",
+        "reverse-plank-dips",
         "reverse-tabletop-hip-pulses",
         "pilates-kneeling-side-kick",
         "archer-push-ups",
@@ -777,7 +778,7 @@ for s in [-1, 1]:
     bone("shin" + k, (s * 0.147, 0, -0.45), (s * 0.176, 0, -0.85))
     bone("foot" + k, (s * 0.176, 0, -0.85), (s * 0.176, -0.15, -0.91))
     bone("upper" + k, (s * 0.212, 0.025, 0.535), (s * 0.361, -0.007, 0.278))
-    if mat_move or (advanced and open_hand):
+    if mat_move or (advanced and open_hand) or name == "reverse-plank-dips":
         bone("hand" + k, (s * 0.487, -0.056, 0.045), (s * 0.50, -0.06, -0.13))
     bone("fore" + k, (s * 0.361, -0.007, 0.278), (s * 0.487, -0.056, 0.045))
 b.ops.object.mode_set(mode="OBJECT")
@@ -809,8 +810,8 @@ for v in o.data.vertices:
         )
     e = sm((0.28 - z + (x - 0.36) * 0.5 + 0.073) / 0.146)
     w("upper" + k, a * (1 - e))
-    palm = sm((0.078 - z) / 0.06) if mat_move or (advanced and open_hand) else 0
-    if mat_move or (advanced and open_hand):
+    palm = sm((0.078 - z) / 0.06) if mat_move or (advanced and open_hand) or name == "reverse-plank-dips" else 0
+    if mat_move or (advanced and open_hand) or name == "reverse-plank-dips":
         w("hand" + k, a * e * palm)
     w("fore" + k, a * e * (1 - palm))
     h = sm((z - 0.595) / 0.12)
@@ -825,7 +826,7 @@ for v in o.data.vertices:
 o.parent = arm
 rig = o.modifiers.new("Rig", "ARMATURE")
 rig.object = arm
-rig.use_deform_preserve_volume = name == "weighted-pull-up" or mat_move or (advanced and open_hand)
+rig.use_deform_preserve_volume = name == "weighted-pull-up" or mat_move or (advanced and open_hand) or name == "reverse-plank-dips"
 
 
 def rod(a, c, r, m):
@@ -1222,7 +1223,7 @@ for i in range(1, 97):
         F = rx(-1.3 - 0.28 * u) @ ry(s * 0.65) if squat else ry(s * 0.405)
         if upper:
             if shrug:
-                A.z += 0.105 * u
+                A.z += (0.125 if behind else 0.105) * u
                 A.x -= s * 0.016 * u
             angle = 0.34 if bar else 0.04
             spread = 0.13 if not bar else 0.085
@@ -1246,7 +1247,7 @@ for i in range(1, 97):
             U = rx(-angle) @ ry(s * (0.524 - spread))
             fore_spread = spread if side else (0.13 if not bar else -0.025)
             if name.startswith("close-grip-"):
-                fore_spread = -0.315
+                fore_spread = -0.22 if name == "close-grip-ez-bar-curl" else -0.315
             F = rx(-angle - flex) @ ry(s * (0.496 - fore_spread))
         if press:
             U, F = press_arm(A, s, u)
@@ -1288,6 +1289,8 @@ if upper:
     cam.location = (
         (1.5, -4, 0.8) if side else ((2.2, 4, 0.9) if shrug else (3.2, -4, 0.92))
     )
+    if name == "close-grip-ez-bar-curl":
+        cam.location = (1.9, -4.4, 0.98)
 if seated:
     cam.location = (1.6, -4, 2.45 if lean else 1.1) if not side else (1.2, -4, 0.7)
 S.camera = cam

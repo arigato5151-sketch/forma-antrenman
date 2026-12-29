@@ -213,14 +213,16 @@ def camera_weighted():
     if kick:
         cam.location = (4, 1.6, 1.45)
     if fly:
-        cam.location = (1.5, 2.4, 4)
+        cam.location = (2.6, 3.2, 2.2) if name == "dumbbell-reverse-fly" else (1.5, 2.4, 4)
     if extension:
         cam.location = (3.4, 2.9, 1.46)
     aim = V(
         (
             0,
-            -0.31 if bent else -0.1,
-            -0.13 if bent else 0.19 if not pull and not curling else 0.04,
+            -0.20 if name == "dumbbell-reverse-fly" else (-0.31 if bent else -0.1),
+            -0.05
+            if name == "dumbbell-reverse-fly"
+            else (-0.13 if bent else 0.19 if not pull and not curling else 0.04),
         )
     )
     cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
@@ -398,6 +400,10 @@ def animate_weighted(u):
 def lift_path(s, u, B):
     neutral = pi / 2
     if extension:
+        if name == "seated-dumbbell-tricep-extension":
+            theta = 2.35 * (1 - u) + 0.08
+            d = V((s * -0.160, 0.02 + 0.315 * sin(theta), 0.295 + 0.315 * cos(theta)))
+            return d, V((s * 0.08, -0.35, 1.0)), 0
         theta = 2.28 * (1 - u) + 0.06
         x = 0.052 if shared else 0.212
         d = V((s * (x - 0.212), 0.048 + 0.32 * sin(theta), 0.277 + 0.32 * cos(theta)))

@@ -388,6 +388,13 @@ def build_rails():
             for s in (-1, 1):
                 rod((s*.38,.381,-.2), (s*.38,.381,-.589), .034, steel)
             rod((-.42,.381,-.589), (.42,.381,-.589), .032, steel)
+        elif name == "reverse-plank-dips":
+            source = Path(__file__).with_name("mat_variants.py").read_text()
+            exec(
+                "from math import sqrt\ndef reach"
+                + source.split("def reach")[1].split("def animate_mat")[0],
+                globals(),
+            )
     elif straight or row:
         z0 = 0.76 if row else -0.082
         y0 = 0.35 if row else -0.207
@@ -417,6 +424,9 @@ def rail_camera():
     if name == "bench-dips":
         cam.location = (4, -1.62, .84)
         return V((0, -.1, .06)), 2.05
+    if name == "reverse-plank-dips":
+        cam.location = (3.3, 2.3, 1.15)
+        return V((0, -0.05, 0.18)), 2.35
     if lowdip:
         return V((0, -0.251, 0.114)), 2.26
     return V((0, -0.102, -0.066)), 2.51
@@ -444,8 +454,8 @@ def animate_rails(u):
         if name == "bench-dips":
             P = V((0,0,-.035-.182*u))
         if name == "reverse-plank-dips":
-            P = V((0,0,.056-.069*u))
-        B = rx(-.44 if name == "reverse-plank-dips" else -0.118)
+            P = V((0, 0, 0.34 - 0.22 * u))
+        B = rx(-1.15 if name == "reverse-plank-dips" else -0.118)
     elif row or "face" in name:
         incline = (
             0.87 if name == "ring-row" else 0.71 if "face" in name else 1.37
@@ -520,8 +530,10 @@ def animate_rails(u):
                 R = L = rx(-1.12 if name == "bench-dips" else -1.39)
                 if name == "reverse-plank-dips":
                     from math import acos
-                    H = V((s*.297,.259,-.089))
-                    T = L = R = rx(-acos((P.z-.057)/.85))
+                    H = V((s * 0.24, 0.48, -0.07))
+                    pole = V((s * 0.18, 1.0, 0.15))
+                    turn = 0
+                    T = L = R = rx(-acos((P.z + 0.07) / 0.85))
         elif row or "face" in name:
             T = L = R = B
             if rings:
@@ -553,7 +565,9 @@ def animate_rails(u):
         limbs(s, P, T, L, R)
         if straight:
             A += (H - A).normalized() * max(0, (H - A).length - 0.634)
-        if captain:
+        if name == "reverse-plank-dips":
+            reach(s, A, H, V((s * 0.42, 1, 0)), rx(-pi / 2) @ rz(-s * pi / 2))
+        elif captain:
             hold(s,A,H,pole,B,guide=V((0,0,1)))
         elif assisted:
             suspended_arm(s, A, H, turn, V((s*.16, .43, -1)))

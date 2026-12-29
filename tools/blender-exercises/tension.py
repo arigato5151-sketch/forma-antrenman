@@ -436,17 +436,33 @@ def animate_cables(u):
         if name in ("cable-bent-over-row", "cable-tricep-kickback")
         else -0.13 * u
         if latpull or seated_row
-        else 0.19
+        else 0.48
         if name == "straight-arm-pulldown"
         else 0
     )
-    P = V((0, 0.218 if pitch > 1 else 0, -0.035 if pitch > 1 else 0))
+    P = V(
+        (
+            0,
+            0.218 if pitch > 1 else 0.08 if name == "straight-arm-pulldown" else 0,
+            -0.035 if pitch > 1 else -0.02 if name == "straight-arm-pulldown" else 0,
+        )
+    )
     B = rx(pitch)
     pose("body", P, B)
     pose("head", P + B @ V((0, 0, 0.64)), rx(0.71 * pitch))
     hands = {}
     for s in (-1, 1):
-        T = rx(-1.57 if latpull else -1.79 if seated_row else -0.42 if pitch > 1 else 0)
+        T = rx(
+            -1.57
+            if latpull
+            else -1.79
+            if seated_row
+            else -0.42
+            if pitch > 1
+            else -0.22
+            if name == "straight-arm-pulldown"
+            else 0
+        )
         L = rx(
             -1.34
             if seated_row
@@ -454,6 +470,8 @@ def animate_cables(u):
             if name == "kneeling-cable-row"
             else 0.079
             if pitch > 1
+            else 0.18
+            if name == "straight-arm-pulldown"
             else 0
         )
         limbs(s, P, T, L, L if seated_row or name == "kneeling-cable-row" else rx(0))

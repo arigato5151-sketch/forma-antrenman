@@ -56,7 +56,9 @@ def muscle_zones(x, y, z, minimum=min):
             ellipse(0.112, 0.482, 0.109, 0.094), -y - 0.072, x - 0.014
         ),
         "anterior_deltoid": minimum(shoulder, -y - 0.014),
-        "posterior_deltoid": minimum(shoulder, y - 0.049),
+        "posterior_deltoid": minimum(
+            ellipse(0.245, 0.535, 0.082, 0.088), x - 0.185, y - 0.015
+        ),
         "lateral_deltoid": minimum(shoulder, x - 0.249 + 0.42 * (z - 0.54)),
         "trapezius": minimum(
             0.185 - x, x - 0.012, y - 0.005, z - 0.38 - 0.65 * x, 0.73 - z - 0.58 * x
