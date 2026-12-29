@@ -63,7 +63,6 @@ FLOOR_Z_OVERRIDES = {
     "inverted-row": -0.215,
     "ring-row": -0.690,
     "rings-inverted-row": -0.215,
-    "half-kneeling-hip-flexor-rock": -0.635,
     "low-lunge-to-half-split": -0.655,
     "deficit-deadlift": -1.034,
     "jefferson-curl": -1.10,
@@ -315,10 +314,16 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
             r_vec = rel - np.outer(t * length, u)
             r = np.linalg.norm(r_vec, axis=1)
             if bone_name.startswith("upperarm"):
-                in_seg = (t >= 0.14) & (t <= 0.88) & (r < 0.095)
                 if muscle == "triceps_brachii":
-                    face = (r_vec[:, 1] > 0.004)
+                    if entry.get("id") in ("skull-crusher", "one-arm-kettlebell-tricep-kickback"):
+                        # Gövde/kaburga ve koltuk altı sızıntısını (|x| <= 0.225) tamamen engelle
+                        in_seg = (t >= 0.24) & (t <= 0.88) & (r < 0.075) & (np.abs(dst_pts[:, 0]) > 0.225)
+                        face = r_vec[:, 1] > -0.015
+                    else:
+                        in_seg = (t >= 0.14) & (t <= 0.88) & (r < 0.095)
+                        face = r_vec[:, 1] > 0.004
                 elif muscle == "biceps_brachii":
+                    in_seg = (t >= 0.14) & (t <= 0.88) & (r < 0.095)
                     face = (r_vec[:, 1] < -0.004)
                 else:  # brachialis
                     in_seg = (t >= 0.42) & (t <= 0.90) & (r < 0.095)
@@ -343,6 +348,8 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
                         np.maximum(target_arr, mask, out=target_arr)
 
         if pri_list:
+            if entry.get("id") in ("skull-crusher", "one-arm-kettlebell-tricep-kickback"):
+                pri.fill(0.0)
             apply_list(pri_list, pri)
         if sec_list:
             apply_list(sec_list, sec)

@@ -118,12 +118,16 @@ def lift(u):
     elif not swinging and name not in ("muscle-snatch", "kettlebell-sumo-high-pull"):
         if name == "snatch":
             bend += 1.38 * phase(u, 0.48, 0.90)
+        elif name == "clean":
+            bend += 1.42 * phase(u, 0.48, 0.90)
         elif name == "hang-clean":
             bend += 0.85 * phase(u, 0.50, 0.92)
         else:
             bend += (0.33 if "power" in name or "split" in name else 0.764) * sin(
                 pi * catch
             )
+    if name == "clean":
+        tilt += 0.22 * phase(u, 0.48, 0.90)
     if "jerk" in name:
         bend += 0.44 * phase(u, 0.56, 0.92)
     split_dist = (
@@ -189,11 +193,13 @@ def lift(u):
                 if name == "kettlebell-swing-clean" and s > 0
                 else P + V((s * width, -0.14, 0.62))
                 if name == "snatch"
+                else P + V((s * width, -0.155, 0.565))
+                if name == "clean"
                 else P + V((s * width, -0.236, 0.575))
             )
             H = start.lerp(catch_target, catch)
             if name == "kettlebell-sumo-high-pull":
-                H.z -= 0.129 * catch
+                H = start.lerp(P + V((s * width, -0.20, 0.50)), catch)
             overhead_target = (
                 P + V((s * width, -0.02, 1.15))
                 if name == "snatch"
@@ -204,11 +210,17 @@ def lift(u):
                 H.y -= .12 * sin(pi * overhead)
             # Spread elbow turnover over the entire catch, rather than the last few frames.
             turnover = catch if snatch or "clean-and-press" in name else phase(catch, 0.38, 0.92)
-            pole = (
-                V((s * 0.95, 0.20, 0.95 - 1.55 * turnover))
-                if name == "snatch"
-                else V((s * 0.878, 0.362, 0.53 - 1.348 * turnover))
-            )
+            if name == "clean":
+                turnover_c = phase(catch, 0.28, 0.82)
+                pole = V((s * (0.85 - 0.65 * turnover_c), 0.25 - 1.25 * turnover_c, 0.70 - 0.55 * turnover_c))
+            elif name == "kettlebell-sumo-high-pull":
+                pole = V((s * 1.0, 0.15, 0.95))
+            else:
+                pole = (
+                    V((s * 0.95, 0.20, 0.95 - 1.55 * turnover))
+                    if name == "snatch"
+                    else V((s * 0.878, 0.362, 0.53 - 1.348 * turnover))
+                )
         if (name.startswith("one-arm") or name in ("dumbbell-snatch", "kettlebell-swing-clean")) and s < 0:
             H = A + V((-0.168, 0.185, -0.545))
         H = grip_load(s, A, H, B, pole, 0, catch > 0.55 and not swinging)
@@ -743,11 +755,11 @@ def setup_back():
 def back_camera():
     cam.location = (3.79, -1.72, 2.96)
     if name == "pilates-spine-twist":
-        cam.location = (0, -4, 1.47)
+        cam.location = (2.6, -3.1, 1.85)
     if name == "90-90-switch":
         cam.location = (0.26, -4, 1.64)
     if name == "pilates-spine-twist":
-        cam.location = (0, -4, 1.47)
+        cam.location = (2.6, -3.1, 1.85)
     if name in side_set:
         cam.location = (4.1, -0.79, 1.71)
         if name in ("side-lying-hip-abduction", "banded-clamshell", "clamshells"):
@@ -852,7 +864,7 @@ def back_motion(u):
             # İki diz de her aşamada 90° bükülü kalsın; uçlarda iki bacak da tam 90/90 açısında yatar
             L = rz(yaw_t - w * 1.57) @ rx(-1.57 - 0.72 * mid)
         elif seated_motion:
-            T = L = rz(s * 0.492) @ T
+            T = L = rz(-s * 0.03 if name == "pilates-spine-twist" else s * 0.492) @ T
         if "windshield" in name:
             T = L = Matrix.Rotation(1.208 * w - s*.14, 3, "Y") @ T
         if name == "dead-bug":

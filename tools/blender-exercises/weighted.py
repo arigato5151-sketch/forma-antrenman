@@ -208,6 +208,8 @@ def camera_weighted():
         cam.location = (1.22, -4.8, 1.43)
     if name == "barbell-preacher-curl":
         cam.location = (2.1, -4.3, 1.35)
+    if name == "double-kettlebell-rear-delt-row":
+        cam.location = (2.1, 3.8, 2.35)
     if name == "one-arm-kettlebell-bicep-curl":
         cam.location = (-2.35, -4.6, 1.15)
     if kick:
@@ -313,7 +315,7 @@ def animate_weighted(u):
                 turn = 0
             elif kick:
                 # Üst kol gövdeye paralel sabitlenir; dirsek 90° bükülü başlayıp geriye tam uzanır.
-                E_local = B @ V((s * 0.04, 0.20, -0.18))
+                E_local = B @ V((s * (0.075 if name == "one-arm-kettlebell-tricep-kickback" else 0.04), 0.20, -0.18))
                 theta = 1.52 * u
                 delta = E_local + V((0, 0.32 * sin(theta), -0.32 * cos(theta)))
                 pole = B @ V((s * 0.15, 1, 0))
@@ -329,11 +331,16 @@ def animate_weighted(u):
                 pole = B @ V((s * 0.38, 0.34, -1))
                 turn = 0.3
             elif highrow:
-                delta = V(
-                    (s * (0.055 + 0.252 * u), -0.05 - 0.16 * u, -0.618 + 0.37 * u)
-                )
-                pole = B @ V((s, 1, 0.14))
-                turn = 0.14
+                if name == "double-kettlebell-rear-delt-row":
+                    delta = V((s * (0.04 + 0.34 * u), -0.04 + 0.08 * u, -0.61 + 0.42 * u))
+                    pole = B @ V((s * 1.0, 0.85, 0.25))
+                    turn = 0.0
+                else:
+                    delta = V(
+                        (s * (0.055 + 0.252 * u), -0.05 - 0.16 * u, -0.618 + 0.37 * u)
+                    )
+                    pole = B @ V((s, 1, 0.14))
+                    turn = 0.14
             else:
                 delta = V(
                     (
@@ -410,6 +417,10 @@ def lift_path(s, u, B):
         return d, V((s * 0.16, -0.62, 1)), neutral if not shared else 0
     if curling or name == "dumbbell-curl-and-press" and u < 0.5:
         t = u if curling else 2 * u
+        if name == "kettlebell-curl":
+            theta = 0.38 + 2.18 * t
+            d = V((s * -0.144, -0.08 - 0.32 * sin(theta), -0.28 - 0.32 * cos(theta)))
+            return d, V((s * 0.25, 1.0, -0.45)), 0
         start = (
             0.75 if "preacher" in name else 0.32 if "concentration" in name else 0.07
         )
@@ -488,9 +499,12 @@ def setup_supine():
 def camera_supine():
     cam.location = (3.9, -1.85, 2.32) if not skull else (4, 2.23, 1.54)
     focus = V((0, 0.25 if pullover else 0.105, 0.17))
-    if name == "kettlebell-floor-press":
-        cam.location = (2.4, -3.7, 2.15)
-        focus = V((0, 0.15, 0.18))
+    if name == "skull-crusher":
+        cam.location = (3.4, -2.4, 2.15)
+        focus = V((0, 0.25, 0.14))
+    if name in ("kettlebell-floor-press", "one-arm-kettlebell-floor-press"):
+        cam.location = (2.6, -3.5, 2.30) if name == "one-arm-kettlebell-floor-press" else (2.4, -3.7, 2.15)
+        focus = V((0, 0.14 if name == "one-arm-kettlebell-floor-press" else 0.15, 0.17 if name == "one-arm-kettlebell-floor-press" else 0.18))
     cam.rotation_euler = (focus - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.ortho_scale = 2.62 if bar else 2.44 if pullover else 2.22
 
@@ -512,7 +526,11 @@ def animate_supine(u):
         pole = V((s * 0.81, -1, -0.21))
         turn = 0
         if one and s < 0:
-            delta = V((-0.12, -0.598, -0.038))
+            delta = (
+                V((-0.44, -0.40, -0.04))
+                if name == "one-arm-kettlebell-floor-press"
+                else V((-0.12, -0.598, -0.038))
+            )
         elif pullover:
             radius = 0.506 if "bent-arm" in name else 0.596
             theta = (1.59 if "bent-arm" in name else 1.50) * u
@@ -520,18 +538,29 @@ def animate_supine(u):
             delta = V((s * (width - 0.212), radius * sin(theta), radius * cos(theta)))
             pole = V((s * 0.92, cos(theta), -sin(theta)))
         elif skull:
-            width = 0.055 if shared else 0.165 if ez else 0.205
-            theta = (1.81 if name == "lying-tricep-extension" else 1.56) * u
-            delta = V(
-                (
-                    s * (width - 0.212),
-                    0.035 + 0.321 * sin(theta),
-                    0.29 + 0.321 * cos(theta),
+            if name == "skull-crusher":
+                theta = 0.10 + 1.82 * u
+                delta = V(
+                    (
+                        s * (0.205 - 0.212),
+                        0.07 + 0.315 * sin(theta),
+                        0.290 + 0.315 * cos(theta),
+                    )
                 )
-            )
-            pole = V((s * 0.21, -1, 0.54))
-            if not bar and not shared:
-                turn = pi / 2
+                pole = V((s * 0.12, -0.65, 1.0))
+            else:
+                width = 0.055 if shared else 0.165 if ez else 0.205
+                theta = (1.81 if name == "lying-tricep-extension" else 1.56) * u
+                delta = V(
+                    (
+                        s * (width - 0.212),
+                        0.035 + 0.321 * sin(theta),
+                        0.29 + 0.321 * cos(theta),
+                    )
+                )
+                pole = V((s * 0.21, -1, 0.54))
+                if not bar and not shared:
+                    turn = pi / 2
         else:
             width = (
                 0.055
@@ -540,6 +569,8 @@ def animate_supine(u):
                 if "close" in name
                 else 0.315
                 if bar
+                else 0.34 - 0.11 * u
+                if name == "one-arm-kettlebell-floor-press"
                 else 0.36 - 0.14 * u
                 if name == "kettlebell-floor-press"
                 else 0.424 - 0.173 * u
@@ -547,8 +578,12 @@ def animate_supine(u):
             delta = V(
                 (
                     s * (width - 0.212),
-                    -0.112 * (1 - u) - 0.193 * tilt_bench,
-                    (0.26 * (1 - u) + 0.63 * u)
+                    -0.10 * (1 - u)
+                    if name == "one-arm-kettlebell-floor-press"
+                    else -0.112 * (1 - u) - 0.193 * tilt_bench,
+                    (0.24 * (1 - u) + 0.63 * u)
+                    if name == "one-arm-kettlebell-floor-press"
+                    else (0.26 * (1 - u) + 0.63 * u)
                     if name == "kettlebell-floor-press"
                     else (0.288 if on_floor else 0.185) * (1 - u) + 0.604 * u,
                 )

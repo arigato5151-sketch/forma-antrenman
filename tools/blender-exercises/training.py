@@ -718,13 +718,19 @@ def special(u):
             P = V((0, -0.347 + 0.33 * u, -0.143 + 0.115 * u))
             pitch = 0.776 + 0.536 * u
         else:
-            P = V((0, -0.078 - 0.214 * u, -0.009 - 0.108 * u))
-            pitch = 0.133
+            phi = 0.16 + 0.56 * u
+            P = V((0, 0.06 - 0.45 * sin(phi), -0.45 + 0.45 * cos(phi)))
+            pitch = 0.10
     B = rx(pitch)
     pose_torso(P, B, rx(pitch + 0.181 * u) if "crunch" in name else B)
     for s in (-1, 1):
         if stretch:
-            if s == 1:
+            if name == "half-kneeling-hip-flexor-rock":
+                if s == 1:
+                    solve_leg(s, P + V((s * 0.113, 0, 0)), V((0, -0.62, -0.372)), 0)
+                else:
+                    limbs(s, P, rx(phi), rx(pi / 2 + 0.05), rx(pi))
+            elif s == 1:
                 solve_leg(
                     s,
                     P + V((s * 0.113, 0, 0)),
