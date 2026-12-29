@@ -314,7 +314,10 @@ def animate_legs(u):
             pelvis = V((0, y, -0.005 - 0.117 * step - 0.276 * depth))
             if guided and "reverse" in name:
                 pelvis.z -= 0.035 * (1 - step)
-            if "bulgarian" in name:
+            if name in ("bulgarian-split-squat", "barbell-bulgarian-split-squat"):
+                y = -0.16 + 0.10 * depth
+                pelvis = V((0, y, -0.045 - 0.341 * depth))
+            elif "bulgarian" in name:
                 pelvis.z += 0.012
     pose("body", pelvis, body)
     pose("head", pelvis + body @ V((0, 0, 0.64)), rx(lean * 0.62))

@@ -178,7 +178,9 @@ def animate_tension(u):
     if not (comm or core_hang or archer):
         if name in ("weighted-pull-up", "pull-up", "band-assisted-pull-ups", "pause-pull-up", "negative-pull-ups", "scapular-pull-ups"):
             width = .392
-        if name != "scapular-pull-ups":
+        if name == "close-grip-pull-ups":
+            P.z = -0.04 + 0.55 * u
+        elif name != "scapular-pull-ups":
             P.z = -.013 + .465 * u + (.036 if wide_h else 0)
     pose("body", P, B)
     pose("head", P + B @ V((0, 0, 0.64)), B)
@@ -203,8 +205,8 @@ def animate_tension(u):
             if name == "hanging-pike"
             else 1.55
         )
-        T = rx(t if core_hang else -0.132)
-        L = rx(t + 1.77 * u if knee else t if core_hang else 0.51)
+        T = rx(t if core_hang else -0.14 if name == "close-grip-pull-ups" else -0.132)
+        L = rx(t + 1.77 * u if knee else t if core_hang else 1.55 if name == "close-grip-pull-ups" else 0.51)
         if name == "toes-to-bar":
             T = rz(s * 0.042 * u) @ T
             L = rz(s * 0.042 * u) @ L
@@ -292,7 +294,7 @@ if not hanging:
             else V((-0.98, -0.36, 0.29 if external else 0.45))
         )
     if name == "cable-tricep-kickback":
-        anchor = V((0.34, -1.04, -0.77))
+        anchor = V((0.38, -1.04, -0.77))
     if name == "cable-lateral-raise":
         anchor = V((-0.36, -0.29, -0.86))
     if seated_row:
@@ -320,6 +322,12 @@ def setup_cables():
         pad((0, -1.18, -0.52), (0.42, 0.36, 0.04))
         rod((0, -1.18, 0.375), (0, -1.14, 0.375), 0.022, steel)
         pad((0, 0.14, -0.51), (0.65, 0.95, 0.03))
+    if name == "cable-tricep-kickback":
+        rod((0.38, -1.08, -0.95), (0.38, -1.08, 1.05), 0.032, steel)
+        pad((0.38, -1.08, -0.95), (0.36, 0.32, 0.04))
+    if name == "cable-overhead-tricep-extension":
+        rod((0, 0.80, -0.95), (0, 0.80, 1.05), 0.032, steel)
+        pad((0, 0.80, -0.95), (0.38, 0.34, 0.04))
     if not (trx or band or dual):
         rod(anchor - V((0.043, 0, 0)), anchor + V((0.043, 0, 0)), 0.068, black)
 
@@ -436,14 +444,25 @@ def cable_path(s, u, B):
             d = V((s * 0.61 * sin(theta - 0.17), -0.135, -0.61 * cos(theta - 0.17)))
         turn = 0
     elif "overhead-tricep" in name:
-        theta = 2.34 - 2.24 * u
-        d = V((-s * 0.123, 0.32 * sin(theta), 0.285 + 0.32 * cos(theta)))
-        pole = V((s * 0.36, -1, 0.65))
+        if name == "cable-overhead-tricep-extension":
+            theta = 2.25 * (1 - u) + 0.12
+            d = V((-s * 0.10, -0.04 + 0.315 * sin(theta), 0.295 + 0.315 * cos(theta)))
+            pole = V((s * 0.12, -0.55, 1.0))
+        else:
+            theta = 2.34 - 2.24 * u
+            d = V((-s * 0.123, 0.32 * sin(theta), 0.285 + 0.32 * cos(theta)))
+            pole = V((s * 0.36, -1, 0.65))
     elif "kickback" in name:
-        d = B @ V(
-            (s * 0.084, 0.109 + 0.33 * sin(1.48 * u), -0.268 - 0.33 * cos(1.48 * u))
-        )
-        pole = B @ V((s * 0.13, 1, 0))
+        if name == "cable-tricep-kickback":
+            E_local = B @ V((s * 0.06, 0.18, -0.18))
+            theta = 1.52 * u
+            d = E_local + V((0, 0.31 * sin(theta), -0.31 * cos(theta)))
+            pole = B @ V((s * 0.15, 1.0, 0))
+        else:
+            d = B @ V(
+                (s * 0.084, 0.109 + 0.33 * sin(1.48 * u), -0.268 - 0.33 * cos(1.48 * u))
+            )
+            pole = B @ V((s * 0.13, 1, 0))
     elif name == "straight-arm-pulldown":
         theta = 1.85 - 1.57 * u
         d = V((s * 0.039, -0.622 * sin(theta), -0.622 * cos(theta)))
@@ -476,8 +495,13 @@ def animate_cables(u):
         if name == "straight-arm-pulldown"
         else 0.18
         if name == "cable-chest-press"
+        else 0.16
+        if name == "cable-fly"
+        else 0.24
+        if name == "cable-overhead-tricep-extension"
         else 0
     )
+    staggered = name in ("cable-chest-press", "cable-fly", "cable-overhead-tricep-extension")
     P = V(
         (
             0,
@@ -486,14 +510,14 @@ def animate_cables(u):
             else 0.08
             if name == "straight-arm-pulldown"
             else -0.02
-            if name == "cable-chest-press"
+            if staggered
             else 0,
             -0.035
             if pitch > 1
             else -0.02
             if name == "straight-arm-pulldown"
             else -0.075
-            if name == "cable-chest-press"
+            if staggered
             else 0,
         )
     )
@@ -502,7 +526,7 @@ def animate_cables(u):
     pose("head", P + B @ V((0, 0, 0.64)), rx(0.71 * pitch))
     hands = {}
     for s in (-1, 1):
-        if name == "cable-chest-press":
+        if staggered:
             if s > 0:
                 T, L, R = rx(-0.48), rx(0.10), rx(0)
             else:
@@ -556,6 +580,8 @@ def animate_cables(u):
                 if band
                 else V((s * 0.96, 0.72, 0.34))
                 if name == "cable-chest-press"
+                else V((s * 0.96, 0.55, 1.15))
+                if name == "cable-fly"
                 else V((s * 0.766, -0.962 if "reverse" in name else 0.694, 0.48))
             )
             segment(s, target, H, 0.014 if band else 0.008)
@@ -576,10 +602,13 @@ def animate_cables(u):
             "cable-bent-over-row",
         )
         if not direct:
-            middle += (anchor - middle).normalized() * 0.168
+            middle += (anchor - middle).normalized() * (
+                0.26 if name == "cable-overhead-tricep-extension" else 0.168
+            )
+        link_r = 0.022 if name == "cable-overhead-tricep-extension" else 0.016
         for s in (-1, 1):
             segment(
-                ("link", s), hands[s], middle, 0.016, black if not direct else steel
+                ("link", s), hands[s], middle, link_r, black if not direct else steel
             )
     if name == "band-shoulder-external-rotation":
         segment("wire", middle, anchor, 0.018, black)

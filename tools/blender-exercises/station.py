@@ -476,15 +476,23 @@ def animate_rails(u):
         B = rx(1.124 + 0.261 * u)
         P = V((0, 0.827, 0.148)) + B @ V((0, 0, 0.85))
     else:
-        P = V((0, 0, -0.264 * u))
-        B = rx(0.07 + 0.26 * u)
+        if name == "dips":
+            P = V((0, 0.04, -0.25 * u))
+            B = rx(0.32 + 0.28 * u)
+        else:
+            P = V((0, 0, -0.264 * u))
+            B = rx(0.07 + 0.26 * u)
     pose("body", P, B)
     pose("head", P + B @ V((0, 0, 0.64)), B)
     for s in (-1, 1):
         A = P + B @ V((s * 0.212, 0.025, 0.535))
         pole = V((s * 0.38, 1, -0.32))
         turn = pi / 2
-        T, L, R = rx(-0.167), rx(0.85), rx(0.38)
+        T, L, R = (
+            (rx(-0.18), rx(1.48), rx(1.52))
+            if name == "dips"
+            else (rx(-0.167), rx(0.85), rx(0.38))
+        )
         if assisted:
             H = V((s * 0.345, 0, 1.119))
             turn = 0

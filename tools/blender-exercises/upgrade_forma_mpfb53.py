@@ -48,7 +48,6 @@ VIEW_YAW = {
     "dumbbell-calf-raise": -75,
     "upright-row": -107,
     "ez-bar-upright-row": -107,
-    "cable-overhead-tricep-extension": -55,
     "lateral-leg-swing": -93,
     "dumbbell-side-bend": 86,
     "standing-side-bend-flow": 78,
@@ -67,6 +66,8 @@ FLOOR_Z_OVERRIDES = {
     "deficit-deadlift": -1.034,
     "jefferson-curl": -1.10,
     "kneeling-cable-row": -0.525,
+    "dips": -1.12,
+    "close-grip-pull-ups": -1.25,
 }
 
 
@@ -315,7 +316,12 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
             r = np.linalg.norm(r_vec, axis=1)
             if bone_name.startswith("upperarm"):
                 if muscle == "triceps_brachii":
-                    if entry.get("id") in ("skull-crusher", "one-arm-kettlebell-tricep-kickback"):
+                    if entry.get("id") in (
+                        "skull-crusher",
+                        "one-arm-kettlebell-tricep-kickback",
+                        "cable-tricep-kickback",
+                        "cable-overhead-tricep-extension",
+                    ):
                         # Gövde/kaburga ve koltuk altı sızıntısını (|x| <= 0.225) tamamen engelle
                         in_seg = (t >= 0.24) & (t <= 0.88) & (r < 0.075) & (np.abs(dst_pts[:, 0]) > 0.225)
                         face = r_vec[:, 1] > -0.015
@@ -348,7 +354,12 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
                         np.maximum(target_arr, mask, out=target_arr)
 
         if pri_list:
-            if entry.get("id") in ("skull-crusher", "one-arm-kettlebell-tricep-kickback"):
+            if entry.get("id") in (
+                "skull-crusher",
+                "one-arm-kettlebell-tricep-kickback",
+                "cable-tricep-kickback",
+                "cable-overhead-tricep-extension",
+            ):
                 pri.fill(0.0)
             apply_list(pri_list, pri)
         if sec_list:

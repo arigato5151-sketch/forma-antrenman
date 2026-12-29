@@ -1033,14 +1033,25 @@ def press_arm(A, s, u):
     if name.startswith("paused-"):
         u = min(1.0, u * 1.2)
     if fly:
-        theta = -0.204 + 1.69 * u
-        target = V(
-            (
-                A.x + s * 0.608 * sin(theta),
-                A.y - 0.056 - 0.055 * u,
-                A.z + 0.608 * cos(theta),
+        if name == "db-fly":
+            theta = -0.18 + 1.30 * u
+            radius = 0.525
+            target = V(
+                (
+                    A.x + s * radius * sin(theta),
+                    A.y - 0.056 - 0.055 * u,
+                    A.z + radius * cos(theta),
+                )
             )
-        )
+        else:
+            theta = -0.204 + 1.69 * u
+            target = V(
+                (
+                    A.x + s * 0.608 * sin(theta),
+                    A.y - 0.056 - 0.055 * u,
+                    A.z + 0.608 * cos(theta),
+                )
+            )
     else:
         x = 0.175 if (close and ez) else (0.21 if close else (0.46 if name.startswith("wide") else 0.369))
         if not bar:
@@ -1223,7 +1234,7 @@ for i in range(1, 97):
         F = rx(-1.3 - 0.28 * u) @ ry(s * 0.65) if squat else ry(s * 0.405)
         if upper:
             if shrug:
-                A.z += (0.125 if behind else 0.105) * u
+                A.z += (0.125 if behind or name == "db-shrug" else 0.105) * u
                 A.x -= s * 0.016 * u
             angle = 0.34 if bar else 0.04
             spread = 0.13 if not bar else 0.085

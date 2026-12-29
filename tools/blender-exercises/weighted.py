@@ -206,8 +206,10 @@ def camera_weighted():
     cam.location = (3, 3.7, 2.4 if bent else 1.3) if pull else (3.4, -3.9, 1.36)
     if kettlebell and not pull and not extension:
         cam.location = (1.22, -4.8, 1.43)
-    if name == "barbell-preacher-curl":
+    if name in ("barbell-preacher-curl", "db-preacher-curl"):
         cam.location = (2.1, -4.3, 1.35)
+    if name == "barbell-rear-delt-row":
+        cam.location = (2.4, 3.6, 2.35)
     if name == "double-kettlebell-rear-delt-row":
         cam.location = (2.1, 3.8, 2.35)
     if name == "one-arm-kettlebell-bicep-curl":
