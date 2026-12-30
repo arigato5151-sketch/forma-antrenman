@@ -804,6 +804,9 @@ def back_camera():
     if name == "decline-crunch":
         cam.location = (3.9, -1.4, 1.55)
         return V((0, 0.05, -0.05)), 2.38
+    if name == "plate-loaded-glute-drive":
+        cam.location = (3.8, 1.85, 0.55)
+        return V((0, 0.0, 0.02)), 2.38
     if name == "back-extension":
         return V((0, 0, 0)), 2.23
     return V((0, 0.035, 0.218)), 2.42
@@ -1047,9 +1050,14 @@ def bridge_floor(u):
     curl = "curl" in name
     ball = "ball" in name
     high = name == "plate-loaded-glute-drive"
-    lift = 0.223 if curl else 0.321 * u if high else 0.249 * u
-    P = V((0, 0, lift))
-    B = rx(-pi / 2 - 0.447 * u if not curl else -1.932)
+    if high:
+        B = rx(-1.34 - 0.50 * u)
+        lift = -0.06 + 0.34 * u
+        P = V((0, 0.0, lift))
+    else:
+        lift = 0.223 if curl else 0.249 * u
+        P = V((0, 0, lift))
+        B = rx(-pi / 2 - 0.447 * u if not curl else -1.932)
     if name == "pilates-leg-pull-back":
         P = V((0, 0, 0.34))
         B = rx(-1.18)

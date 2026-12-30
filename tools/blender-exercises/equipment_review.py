@@ -89,6 +89,7 @@ def prepare_equipment(name, scene, cam):
             'medicine-ball-side-throw': (-4.12,-4.3,1.62,.02,2.97),
             'jefferson-curl': (3.9, 1.8, 1.05, -0.15, 2.55),
             'single-leg-calf-raise': (2.11,4.1,.59,0,2.26),
+            'standing-calf-raise': (2.06, 4.6, 1.13, -0.04, 2.27),
             'plate-pinch': (2.6, -3.9, 1.15, -0.05, 2.25),
             'crab-dips': (4,-2,1.29,.185,1.96),
             'inchworm': (4,-1.9,1.8,.24,2.23),

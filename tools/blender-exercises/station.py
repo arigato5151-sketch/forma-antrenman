@@ -680,16 +680,30 @@ pitch_leg = (
 
 def build_lower():
     if press_leg:
-        pad((0, -0.033, -0.171), (0.392, 0.39, 0.067))
-        pad((0, 0.402, 0.229), (0.292, 0.062, 0.843), -0.78)
-        for s in (-1, 1):
-            R = rx(-pitch_leg)
-            rod(
-                R @ V((s * 0.455, -0.245, -0.27)),
-                R @ V((s * 0.455, -1.271, -0.27)),
-                0.026,
-                steel,
-            )
+        if name == "horizontal-leg-press":
+            pad((0, -0.03, -0.171), (0.39, 0.39, 0.067))
+            support((0, -0.03, -0.20), -0.54)
+            pad((0, 0.25, 0.22), (0.30, 0.072, 0.76), -0.32)
+            rod((0, 0.36, -0.54), (0, 0.36, 0.56), 0.030, steel)
+            rod((0, -0.03, -0.54), (0, 0.36, -0.54), 0.030, steel)
+            for s in (-1, 1):
+                rod((s * 0.455, -0.18, -0.32), (s * 0.455, -1.36, -0.32), 0.026, steel)
+                rod((s * 0.455, -0.18, -0.54), (s * 0.455, -0.18, -0.32), 0.028, steel)
+                rod((s * 0.455, -1.36, -0.54), (s * 0.455, -1.36, 0.26), 0.028, steel)
+                rod((s * 0.455, -0.18, -0.54), (s * 0.455, -1.36, -0.54), 0.030, black)
+            rod((-0.455, -1.36, 0.26), (0.455, -1.36, 0.26), 0.028, steel)
+        else:
+            rail_x = 0.54 if "wide" in name else 0.455
+            pad((0, -0.033, -0.171), (0.392, 0.39, 0.067))
+            pad((0, 0.402, 0.229), (0.292, 0.062, 0.843), -0.78)
+            for s in (-1, 1):
+                R = rx(-pitch_leg)
+                rod(
+                    R @ V((s * rail_x, -0.245, -0.27)),
+                    R @ V((s * rail_x, -1.271, -0.27)),
+                    0.026,
+                    steel,
+                )
     elif prone_curl:
         pad((0, -0.13, -0.181), (0.349, 0.076, 1.27), pi / 2)
         support((0, -0.14, -0.211), -0.7)
@@ -702,29 +716,68 @@ def build_lower():
         for s in (-1, 1):
             rod((s * 0.24, -0.31, 0.125), (s * 0.24, -0.12, -0.158), 0.022, steel)
     elif not calf_move or sit_calf:
-        seat(not hip_move)
-        if sit_calf:
-            pad((0, -0.605, -0.583), (0.546, 0.176, 0.097))
+        if name == "leg-extension":
+            pad((0, -0.093, -0.158), (0.38, 0.47, 0.077))
+            support((0, -0.083, -0.19), -0.54)
+            pad((0, 0.19, 0.22), (0.36, 0.084, 0.68), -0.12)
+            rod((0, 0.255, -0.54), (0, 0.255, 0.54), 0.032, steel)
+            rod((0, -0.083, -0.54), (0, 0.255, -0.54), 0.032, steel)
+            for s in (-1, 1):
+                rod((s * 0.26, -0.34, -0.54), (s * 0.26, -0.34, -0.06), 0.024, steel)
+                rod((s * 0.26, -0.34, -0.54), (0, -0.083, -0.54), 0.024, steel)
+        elif name == "hip-adduction":
+            seat(True)
+            rod((0, 0.225, -0.54), (0, 0.225, 0.54), 0.030, steel)
+            rod((0, -0.083, -0.54), (0, 0.225, -0.54), 0.030, steel)
+        elif name == "hip-abduction":
+            seat(False)
+            pad((0, 0.175, 0.39), (0.30, 0.072, 0.34))
+            rod((0, 0.235, -0.54), (0, 0.235, 0.52), 0.028, steel)
+            rod((0, -0.083, -0.54), (0, 0.235, -0.54), 0.028, steel)
+        else:
+            seat(not hip_move)
+            if sit_calf:
+                pad((0, -0.605, -0.583), (0.546, 0.176, 0.097))
     else:
-        pad((0, -0.141, -0.993), (0.532, 0.149, 0.076))
+        z_fl = -1.04 if name == "donkey-calf-raise" else -1.085
+        pad((0, -0.141, -1.02), (0.56, 0.165, 0.13))
         if donkey:
             pad((0, -0.671, -0.124), (0.618, 0.265, 0.076))
-            support((0, -0.67, -0.144), -0.97)
+            support((0, -0.67, -0.144), z_fl)
         if not single_l and name != "donkey-calf-raise":
             for s in (-1, 1):
-                rod((s * 0.377, 0.223, -0.979), (s * 0.377, 0.223, 0.71), 0.026, steel)
+                rod((s * 0.377, 0.223, z_fl), (s * 0.377, 0.223, 0.71), 0.026, steel)
+                rod((s * 0.377, -0.25, z_fl), (s * 0.377, 0.36, z_fl), 0.030, black)
 
 
 def lower_camera():
     cam.location = (4, 1.96 if rear_view else -2.69, 1.19)
     if press_leg:
+        if name == "high-foot-leg-press":
+            cam.location = (3.9, 1.35, 1.45)
+            return V((0, -0.20, 0.18)), 2.28
+        if name == "wide-stance-leg-press":
+            cam.location = (2.8, 1.15, 3.85)
+            return V((0, -0.20, 0.18)), 2.38
+        if name == "horizontal-leg-press":
+            cam.location = (3.9, -1.45, 1.35)
+            return V((0, -0.45, 0.05)), 2.52
         cam.location = (4, 0.74 if rear_view else -1.62, 1.69)
         if "adductors" in targets:
             cam.location = (3.2, 1.08, 3.94)
         return V((0, -0.207, 0.21)), 2.27
     if hip_move:
+        if name == "hip-adduction":
+            cam.location = (0.35, -3.55, 2.15)
+            return V((0, -0.18, 0.08)), 2.05
+        if name == "hip-abduction":
+            cam.location = (0.85, 3.85, 2.35)
+            return V((0, -0.14, 0.08)), 2.10
         cam.location = (3, 2.84, 2.16) if rear_view else (2, -3, 2.81)
         return V((0, -0.14, 0.113)), 2.07
+    if sit_calf:
+        cam.location = (3.4, 2.2, 0.65)
+        return V((0, -0.32, -0.18)), 1.95
     if prone_curl:
         cam.location = (2.4, 1.87, 3.04)
         return V((0, 0, 0.036)), 2.26
@@ -742,11 +795,19 @@ def lower_camera():
 
 def animate_lower(u):
     upright = calf_move and not sit_calf
-    B = rx(-0.78 if press_leg else 1.33 if donkey else pi / 2 if prone_curl else 0)
-    P = (
-        V((0, -0.041 * u, -0.03 + 0.138 * u))
+    B = rx(
+        -0.32
+        if name == "horizontal-leg-press"
+        else -0.78
+        if press_leg
+        else 1.33
         if donkey
-        else V((0, -0.041 * u, 0.108 * u))
+        else pi / 2
+        if prone_curl
+        else 0
+    )
+    P = (
+        V((0, -0.041 * u, -0.035 + 0.145 * u))
         if upright
         else V((0, 0, 0))
     )
@@ -783,16 +844,22 @@ def animate_lower(u):
             segment(("grip support", s), H, (s * 0.164, 0.053, -0.169), 0.02)
         T, L, R = rx(-pi / 2), rx(0), rx(0)
         if press_leg:
-            bend = 0.752 - 0.637 * u
-            yaw = 0.298 if "wide" in name else -0.124 if "close" in name else 0
+            if name == "wide-stance-leg-press":
+                bend = 0.96 - 0.72 * u
+            elif name == "horizontal-leg-press":
+                bend = 0.94 - 0.68 * u
+            else:
+                bend = 0.752 - 0.637 * u
+            yaw = 0.48 if "wide" in name else -0.124 if "close" in name else 0
             T = rz(s * yaw) @ rx(-pi / 2 - pitch_leg - bend)
             L = rz(s * yaw) @ rx(-pi / 2 - pitch_leg + 1.124 * bend)
+            R_plate = rx(-pi / 2 - pitch_leg + 0.30)
             # Tilt the footplate together with both feet to limit ankle flexion.
-            R = rx(-pi / 2 - pitch_leg + 0.30)
+            R = (rz(s * 0.44) @ R_plate) if "wide" in name else R_plate
             if rest:
                 T, L, R = rx(-1.32), rx(0), rx(0)
         elif upright:
-            T, L, R = rx(0), rx(0), rx(-0.22 + 0.85 * u if donkey else 0.635 * u)
+            T, L, R = rx(0), rx(0), rx(-0.24 + 0.88 * u)
             if rest:
                 L = R = rx(1.32)
             if not single_l and name != "donkey-calf-raise":
@@ -825,17 +892,29 @@ def animate_lower(u):
                         black,
                     )
         elif sit_calf:
-            T = rx(-1.571 - 0.185 * u)
-            R = rx(0.611 * u)
+            T = rx(-1.571 + 0.06 - 0.24 * u)
+            R = rx(-0.22 + 0.84 * u)
+            knee_z = 0.13 + 0.10 * u
             segment(
                 ("knee", s),
-                (s * 0.095, -0.36, 0.154 + 0.082 * u),
-                (s * 0.204, -0.36, 0.154 + 0.082 * u),
+                (s * 0.095, -0.36, knee_z),
+                (s * 0.204, -0.36, knee_z),
                 0.049,
                 black,
             )
+            segment(
+                ("calf_arm", s),
+                (s * 0.204, -0.36, knee_z),
+                (s * 0.204, 0.08, 0.05),
+                0.022,
+                steel,
+            )
         elif hip_move:
-            opening = 0.04 + 0.883 * (1 - u if name == "hip-adduction" else u)
+            opening = (
+                (0.04 + 0.86 * (1 - u))
+                if name == "hip-adduction"
+                else (0.06 + 0.72 * u)
+            )
             T = rz(s * opening) @ T
             L = rz(s * opening) @ rx(-0.246)
             R = rz(s * opening)
@@ -867,6 +946,15 @@ def animate_lower(u):
                     ("pad", s), Q - V((0, 0, 0.089)), Q + V((0, 0, 0.081)), 0.055, black
                 )
                 segment(("arm", s), Q - V((0, 0, 0.089)), (0, 0, -0.215), 0.023)
+                foot_peg = ankle + V((0, 0, -0.065))
+                segment(("fbar", s), Q - V((0, 0, 0.089)), foot_peg, 0.018, steel)
+                segment(
+                    ("fpeg", s),
+                    foot_peg - V((s * 0.06, 0, 0)),
+                    foot_peg + V((s * 0.06, 0, 0)),
+                    0.022,
+                    black,
+                )
         elif not (press_leg or calf_move or rest):
             Q = ankle + L @ V((0, 0.098 if "curl" in name else -0.098, 0.087))
             segment(
@@ -877,24 +965,37 @@ def animate_lower(u):
                 ("swing", s), Q + V((s * 0.118, 0, 0)), K + V((s * 0.135, 0, 0)), 0.022
             )
     if press_leg:
-        C = V((0, feet[1].y, feet[1].z)) + R @ V((0, -0.044, -0.131))
+        rail_x = 0.54 if "wide" in name else 0.455
+        R_plate = rx(-pi / 2 - pitch_leg + 0.30)
+        y_off = 0.075 if name == "high-foot-leg-press" else -0.044
+        C = V((0, feet[1].y, feet[1].z)) + R_plate @ V((0, y_off, -0.131))
         for s in (-1, 1):
-            axle = C + V((s * 0.455, 0, 0))
-            rail = rx(-pitch_leg)
-            pos = rail.inverted() @ axle
-            segment(("carriage", s), axle, rail @ V((pos.x, pos.y, -0.27)), 0.037)
-            segment(
-                ("support", s),
-                (s * 0.139, -0.084, -0.192),
-                rail @ V((s * 0.455, -0.245, -0.27)),
-                0.031,
-            )
+            axle = C + V((s * rail_x, 0, 0))
+            if name == "horizontal-leg-press":
+                segment(("carriage", s), axle, (s * rail_x, axle.y, -0.32), 0.035)
+                segment(
+                    ("slider", s),
+                    (s * rail_x, axle.y - 0.08, -0.32),
+                    (s * rail_x, axle.y + 0.08, -0.32),
+                    0.046,
+                    black,
+                )
+            else:
+                rail = rx(-pitch_leg)
+                pos = rail.inverted() @ axle
+                segment(("carriage", s), axle, rail @ V((pos.x, pos.y, -0.27)), 0.037)
+                segment(
+                    ("support", s),
+                    (s * 0.139, -0.084, -0.192),
+                    rail @ V((s * rail_x, -0.245, -0.27)),
+                    0.031,
+                )
         for j in range(-3, 4):
-            center = C + R @ V((0, j * 0.083, 0))
+            center = C + R_plate @ V((0, j * 0.083, 0))
             segment(
                 ("platform", j),
-                center - V((0.455, 0, 0)),
-                center + V((0.455, 0, 0)),
+                center - V((rail_x, 0, 0)),
+                center + V((rail_x, 0, 0)),
                 0.049,
                 black,
             )

@@ -75,6 +75,14 @@ FLOOR_Z_OVERRIDES = {
     "seated-db-press": -0.545,
     "machine-triceps-extension": -0.555,
     "machine-bicep-curl": -0.545,
+    "smith-machine-calf-raise": -1.125,
+    "machine-calf-raise": -1.085,
+    "plate-loaded-donkey-calf-raise": -1.085,
+    "standing-calf-raise": -1.085,
+    "leg-extension": -0.540,
+    "hip-adduction": -0.540,
+    "hip-abduction": -0.540,
+    "horizontal-leg-press": -0.540,
 }
 
 CLEAN_BICEPS_IDS = {
@@ -123,6 +131,8 @@ BRIDGE_GLUTE_IDS = {
     "balance-dome-glute-bridge",
     "kettlebell-hip-thrust",
     "single-leg-hip-thrust",
+    "high-foot-leg-press",
+    "plate-loaded-glute-drive",
 }
 
 
@@ -449,6 +459,84 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
                     * side_mask
                 )
                 np.maximum(pri, gmed, out=pri)
+            if ex_id in ("high-foot-leg-press", "plate-loaded-glute-drive"):
+                for side_sign, suffix in ((1.0, "_l"), (-1.0, "_r")):
+                    b = dst_rig.data.bones.get(f"thigh{suffix}")
+                    if b is None:
+                        continue
+                    H = np.array(b.head_local[:], dtype=np.float32)
+                    T = np.array(b.tail_local[:], dtype=np.float32)
+                    axis = T - H
+                    length = float(np.linalg.norm(axis))
+                    if length < 1e-4:
+                        continue
+                    u_b = axis / length
+                    rel = dst_pts - H
+                    t_b = (rel @ u_b) / length
+                    r_vec = rel - np.outer(t_b * length, u_b)
+                    r = np.linalg.norm(r_vec, axis=1)
+                    ham = np.where((t_b >= 0.18) & (t_b <= 0.85) & (r < 0.115) & (r_vec[:, 1] > 0.005), 1.0, 0.0).astype(np.float32)
+                    np.maximum(sec, ham, out=sec)
+                sec = np.where((yy < -0.015) & (zz < 0.73), sec * 0.42, sec)
+        elif ex_id == "seated-calf-raise":
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            pri = np.where(zz > 0.48, 0.0, pri)
+            for side_sign, suffix in ((1.0, "_l"), (-1.0, "_r")):
+                b = dst_rig.data.bones.get(f"calf{suffix}")
+                if b is None:
+                    continue
+                H = np.array(b.head_local[:], dtype=np.float32)
+                T = np.array(b.tail_local[:], dtype=np.float32)
+                axis = T - H
+                length = float(np.linalg.norm(axis))
+                if length < 1e-4:
+                    continue
+                u_b = axis / length
+                rel = dst_pts - H
+                t_b = (rel @ u_b) / length
+                r_vec = rel - np.outer(t_b * length, u_b)
+                r = np.linalg.norm(r_vec, axis=1)
+                soleus = np.where((t_b >= 0.35) & (t_b <= 0.86) & (r < 0.080) & (r_vec[:, 1] > -0.018), 1.0, 0.0).astype(np.float32)
+                gastroc = np.where((t_b >= 0.08) & (t_b <= 0.48) & (r < 0.085) & (r_vec[:, 1] > 0.005), 1.0, 0.0).astype(np.float32)
+                np.maximum(pri, soleus, out=pri)
+                np.maximum(sec, gastroc, out=sec)
+        elif ex_id in ("hip-adduction", "wide-stance-leg-press"):
+            for side_sign, suffix in ((1.0, "_l"), (-1.0, "_r")):
+                b = dst_rig.data.bones.get(f"thigh{suffix}")
+                if b is None:
+                    continue
+                H = np.array(b.head_local[:], dtype=np.float32)
+                T = np.array(b.tail_local[:], dtype=np.float32)
+                axis = T - H
+                length = float(np.linalg.norm(axis))
+                if length < 1e-4:
+                    continue
+                u_b = axis / length
+                rel = dst_pts - H
+                t_b = (rel @ u_b) / length
+                r_vec = rel - np.outer(t_b * length, u_b)
+                r = np.linalg.norm(r_vec, axis=1)
+                add_m = np.where(
+                    (t_b >= 0.18) & (t_b <= 0.86) & (r < 0.115) & (r_vec[:, 0] * side_sign < 0.015) & (r_vec[:, 1] < 0.035),
+                    1.0,
+                    0.0,
+                ).astype(np.float32)
+                np.maximum(pri, add_m, out=pri)
+        elif ex_id == "hip-abduction":
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            gmed_z = np.minimum(zz - 0.865, 0.992 - zz)
+            gmed_y = np.minimum(yy + 0.068, 0.065 - yy)
+            gmed_x = ax - 0.095
+            gmed = np.clip(0.5 + np.minimum(np.minimum(gmed_z, gmed_y), gmed_x) / 0.016, 0.0, 1.0).astype(np.float32)
+            np.maximum(pri, gmed, out=pri)
+            abd_z = np.minimum(zz - 0.72, 0.88 - zz)
+            abd_x = ax - 0.140
+            abd = np.clip(0.5 + np.minimum(abd_z, abd_x) / 0.016, 0.0, 1.0).astype(np.float32)
+            np.maximum(sec, abd, out=sec)
         elif ex_id in ("barbell-pullover", "db-pullover", "bent-arm-barbell-pullover", "bent-arm-ez-bar-pullover"):
             # Sırtüstü pullover'da koltukaltı altındaki yan latissimus_dorsi kanadını birincil kırmızı vurgula
             ax = np.abs(dst_pts[:, 0])

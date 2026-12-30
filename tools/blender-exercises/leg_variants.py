@@ -29,10 +29,12 @@ def setup_legs():
         pad((0, 0.477, -0.576), (0.64, 0.28, 0.092))
         support((0, 0.477, -0.608), -0.919)
     if guided:
+        z_bot = -1.125 if calf_raise else -1.05
+        z_base = -1.115 if calf_raise else -1.04
         for s in [-1, 1]:
             x = s * 0.60
-            rod((x, guide_y, -1.05), (x, guide_y, 0.99), 0.022, steel)
-            rod((x, -0.57, -1.04), (x, 0.61, -1.04), 0.04, black)
+            rod((x, guide_y, z_bot), (x, guide_y, 0.99), 0.022, steel)
+            rod((x, -0.57, z_base), (x, 0.61, z_base), 0.04, black)
             rod((x, 0, -0.085), (x, 0, 0.085), 0.043, black).parent = shaft
         rod((-0.60, guide_y, 0.99), (0.60, guide_y, 0.99), 0.032, steel)
     if "box" in name:
@@ -236,7 +238,11 @@ def animate_legs(u):
             lean = 0.84 * u
     if calf_raise:
         tilt = bend = lean = 0
-        foot = (-0.22 + 0.72 * u) if name == "barbell-calf-raise" else (0.495 * u)
+        foot = (
+            (-0.22 + 0.72 * u)
+            if name in ("barbell-calf-raise", "smith-machine-calf-raise")
+            else (0.495 * u)
+        )
     ankle = V((0, -0.145, -0.95)) + rx(foot) @ V((0, 0.145, 0.1))
     toes = p[p[:, 2] < -0.89]
     ankle.z = -0.954 - min((toes[:, 2] + 0.85) * cos(foot) + toes[:, 1] * sin(foot))
