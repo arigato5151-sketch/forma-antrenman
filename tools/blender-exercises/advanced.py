@@ -631,6 +631,9 @@ def floor_motion(u):
                 1.52 * (1 - u),
             )
         else:
+            if name == "renegade-row":
+                thigh = shin = rz(-s * 0.20) @ T
+                foot = rz(-s * 0.20) @ rx(pi / 2)
             limbs(s, P, thigh, shin, foot)
         knees[s] = P + V((s * 0.113, 0, 0)) + thigh @ V((s * 0.034, 0, -0.45))
         width = (
@@ -694,9 +697,11 @@ def floor_motion(u):
                         "wheel", (-0.048, wy, 0.172), (0.048, wy, 0.172), 0.171, black
                     )
                     segment("axle", (-0.21, wy, 0.172), (0.21, wy, 0.172), 0.019)
+            row_pole = None
             if name == "renegade-row" and s > 0:
-                W += V((0, 0.379 * u, 0.339 * u))
-            grip_load(s, A, W, B, turn=0 if roll else pi / 2)
+                W += V((0.05 * u, 0.36 * u, 0.39 * u))
+                row_pole = V((s * 0.30, 0.65, 1.0))
+            grip_load(s, A, W, B, pole=row_pole, turn=0 if roll else pi / 2)
     if name == "banded-fire-hydrant":
         # İki uyluğu diz üstünden çevreleyen 4 parçalı kapalı mini direnç bandı
         a = (P + V((-0.113, 0, 0))).lerp(knees[-1], 0.82)
@@ -1107,6 +1112,9 @@ def setup_more():
     shared = name in ("kettlebell-halo", "kettlebell-tibialis-raise")
     if kettlebell or equipment == "dumbbell":
         setup_weighted()
+    if name == "t-bar-row":
+        pad((0, 0.82, -0.935), (0.36, 0.36, 0.04))
+        rod((-0.075, 0.793, -0.91), (0.075, 0.793, -0.91), 0.032, steel)
     if name == "kettlebell-tibialis-raise" or wrist_move:
         seat(False)
     if name == "cable-wrist-curl":
@@ -1370,10 +1378,19 @@ def more_motion(u):
                 )
         elif pull_machine:
             if name == "t-bar-row":
-                C = V((0, 0.793, -0.926)) + rx(-0.29 - 0.344 * u) @ V((0, -1.356, 0))
-                segment("shaft", (0, 0.793, -0.926), C, 0.025)
-                segment("plate", C, C + V((0, 0.075, -0.029)), 0.159, black)
-                H = C + V((s * 0.146, 0.137, -0.032))
+                pivot_tb = V((0, 0.793, -0.915))
+                C = pivot_tb + rx(-0.26 - 0.45 * u) @ V((0, -1.356, 0))
+                axis_tb = (C - pivot_tb).normalized()
+                segment("sleeve", pivot_tb, pivot_tb + axis_tb * 0.24, 0.034, black)
+                segment("shaft", pivot_tb, C + axis_tb * 0.10, 0.024, steel)
+                segment("plate1", C - axis_tb * 0.05, C + axis_tb * 0.015, 0.155, black)
+                segment("plate2", C + axis_tb * 0.025, C + axis_tb * 0.085, 0.140, black)
+                collar = C - axis_tb * 0.18
+                segment("collar", collar - axis_tb * 0.04, collar + axis_tb * 0.04, 0.034, black)
+                H = collar + V((s * 0.17, 0.02, 0.125))
+                segment(("v_arm", s), collar, H, 0.017, steel)
+                segment(("grip", s), H + V((0, -0.065, 0)), H + V((0, 0.065, 0)), 0.020, black)
+                pole = V((s * 0.42, 0.85, 0.45))
             else:
                 H = A + V((s * 0.017, -0.592 + 0.398 * u, -0.189))
                 if name == "rowing-machine":

@@ -135,7 +135,9 @@ def animate_tension(u):
         "behind-the-neck-pull-ups",
     )
     width = (
-        0.435
+        0.56
+        if name == "archer-pull-ups"
+        else 0.435
         if wide_h
         else 0.118
         if name == "close-grip-pull-ups"
@@ -149,17 +151,21 @@ def animate_tension(u):
     archer = name == "archer-pull-ups"
     behind = name == "behind-the-neck-pull-ups"
     lift = 0 if core_hang else 0.086 * u if name == "scapular-pull-ups" else 0.525 * u
-    P = V(
-        (
-            0.145 * u if comm else 0.29 * u if archer else 0,
-            0.18
-            if name == "weighted-pull-up"
-            else 0.14
-            if name == "band-assisted-pull-ups"
-            else (0.106 if not behind else -0.18),
-            lift + (0.036 if wide_h else 0),
+    if archer:
+        phi = -0.910 + 0.810 * u
+        P = V((-0.568 + 0.580 * cos(phi) + 0.212, 0.104, 1.044 + 0.580 * sin(phi) - 0.535))
+    else:
+        P = V(
+            (
+                0.145 * u if comm else 0,
+                0.18
+                if name == "weighted-pull-up"
+                else 0.14
+                if name == "band-assisted-pull-ups"
+                else (0.106 if not behind else -0.18),
+                lift + (0.036 if wide_h else 0),
+            )
         )
-    )
     B = rx(-0.117 * u if not (core_hang or behind or comm) else 0)
     if core_hang:
         P.y = (
@@ -471,7 +477,7 @@ def cable_path(s, u, B):
         d = V((s * 0.039, -0.622 * sin(theta), -0.622 * cos(theta)))
         turn = 0
     elif "pushdown" in name:
-        theta = 1.86 - 1.61 * u
+        theta = (2.22 - 1.98 * u) if name == "v-bar-tricep-pushdown" else (1.86 - 1.61 * u)
         d = V(
             (
                 s * (0.058 if one else -0.113 if name.startswith("v-") else -0.068),
@@ -576,6 +582,8 @@ def animate_cables(u):
             continue
         hands[s] = H
         axis = handle*.092 if handle is not None else rz(turn) @ V((0.092, 0, 0))
+        if s == 1:
+            grip_axis = axis
         segment(("grip", s), H - axis, H + axis, 0.018, black)
         if dual and name != "band-pull-apart":
             target = (
@@ -606,15 +614,31 @@ def animate_cables(u):
         )
         if not direct:
             middle += (anchor - middle).normalized() * (
-                0.26 if name == "cable-overhead-tricep-extension" else 0.168
+                0.26
+                if name == "cable-overhead-tricep-extension"
+                else 0.145
+                if name == "v-bar-tricep-pushdown"
+                else 0.168
             )
-        link_r = 0.022 if name == "cable-overhead-tricep-extension" else 0.016
+        link_r = (
+            0.022
+            if name == "cable-overhead-tricep-extension"
+            else 0.020
+            if name == "v-bar-tricep-pushdown"
+            else 0.016
+        )
+        link_mat = steel if (direct or name == "v-bar-tricep-pushdown") else black
         for s in (-1, 1):
             segment(
-                ("link", s), hands[s], middle, link_r, black if not direct else steel
+                ("link", s), hands[s], middle, link_r, link_mat
             )
     if name == "band-shoulder-external-rotation":
         segment("wire", middle, anchor, 0.018, black)
+    elif name == "single-arm-tricep-pushdown":
+        d_top = hands[1] + (anchor - hands[1]).normalized() * 0.125
+        for j in (-1, 1):
+            segment(("dhandle", j), hands[1] + grip_axis * j, d_top, 0.011, steel)
+        segment("wire", d_top, anchor, 0.008)
     else:
         segment("wire", middle, anchor, 0.014 if band else 0.008)
 

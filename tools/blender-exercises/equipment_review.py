@@ -47,7 +47,7 @@ def prepare_equipment(name, scene, cam):
             cam.location = (3.8, 2.5, 1.55)
             cam.rotation_euler = (Vector((0, -0.20, -0.05)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
             cam.data.ortho_scale = 2.75
-        elif name in ('chest-supported-db-row', 'chest-supported-kettlebell-row'):
+        elif name in ('chest-supported-db-row', 'chest-supported-kettlebell-row', 'single-arm-chest-supported-dumbbell-row'):
             cam.location = (3.4, 2.5, 1.85)
             cam.rotation_euler = (Vector((0, -0.18, 0.05)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
             cam.data.ortho_scale = 2.65

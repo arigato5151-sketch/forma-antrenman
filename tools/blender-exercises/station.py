@@ -107,7 +107,7 @@ def setup_station():
             if over
             else -0.205
             if "upright" in name
-            else -0.086
+            else -0.165
             if shrug
             else -0.485
             if inclined
@@ -127,8 +127,9 @@ def setup_station():
                 black,
             )
     if pulldown:
+        pulley_y = 0.18 if name == "behind-the-neck-lat-pulldown" else -0.074
         rod((0, -0.63, -0.53), (0, -0.63, 1.408), 0.031, steel)
-        rod((0, -0.63, 1.408), (0, -0.074, 1.408), 0.026, steel)
+        rod((0, -0.63, 1.408), (0, pulley_y, 1.408), 0.026, steel)
         rod((-0.265, -0.327, 0.118), (0.265, -0.327, 0.118), 0.063, black)
     if preacher_m:
         # Scott kol destek pedi üst kolların tam altında ve önünde
@@ -136,17 +137,39 @@ def setup_station():
         support((0, -0.28, 0.14), -0.536)
     elif "preacher" in name:
         pad((0, -0.104, 0.282), (0.517, 0.049, 0.253), -0.69)
+    if name == "machine-bicep-curl":
+        pad((0, -0.325, 0.225), (0.54, 0.055, 0.21), -0.92)
+        support((0, -0.34, 0.14), -0.545)
+        rod((0, -0.08, -0.545), (0, -0.34, -0.545), 0.028, steel)
+    if name == "machine-triceps-extension":
+        for sx in (-1, 1):
+            pad((sx * 0.275, -0.095, 0.242), (0.12, 0.145, 0.042), -0.32)
+            rod((sx * 0.275, -0.075, 0.22), (sx * 0.275, -0.075, -0.545), 0.022, steel)
+            rod((sx * 0.275, -0.075, -0.545), (0, -0.08, -0.545), 0.022, steel)
     if not smith and not pulldown and not name.startswith("bodyweight"):
-        for s in (-1, 1):
-            y0 = -0.34 if preacher_m else -0.78 if seated_chest_row else -0.73 if inclined or reverse else 0.352
-            z_top = 0.20 if preacher_m else 0.54 if seated_chest_row else 0.702
-            rod(
-                (s * 0.507, y0, -0.947 if standing or inclined else -0.537),
-                (s * 0.507, y0, z_top),
-                0.029,
-                steel,
-            )
-            rod((s * 0.507, y0, z_top), (s * 0.507, y0, 0.417 if not preacher_m else 0.04), 0.048, black)
+        if name == "plate-loaded-shrug":
+            for s in (-1, 1):
+                rod((s * 0.44, -0.62, -0.955), (s * 0.44, -0.62, 0.48), 0.030, steel)
+                rod((s * 0.44, -0.68, -0.955), (s * 0.44, 0.24, -0.955), 0.032, black)
+                rod((s * 0.44, -0.62, -0.09), (s * 0.44, -0.62, -0.01), 0.044, black)
+            rod((-0.44, -0.62, -0.955), (0.44, -0.62, -0.955), 0.030, black)
+            rod((-0.44, -0.62, 0.42), (0.44, -0.62, 0.42), 0.026, steel)
+        elif name == "machine-bicep-curl":
+            for s in (-1, 1):
+                rod((s * 0.45, -0.34, -0.545), (s * 0.45, -0.34, 0.28), 0.026, steel)
+                rod((s * 0.45, -0.34, -0.545), (0, -0.34, -0.545), 0.026, steel)
+                rod((s * 0.42, -0.34, 0.20), (s * 0.48, -0.34, 0.20), 0.055, black)
+        else:
+            for s in (-1, 1):
+                y0 = -0.34 if preacher_m else -0.78 if seated_chest_row else -0.73 if inclined or reverse else 0.352
+                z_top = 0.20 if preacher_m else 0.54 if seated_chest_row else 0.702
+                rod(
+                    (s * 0.507, y0, -0.947 if standing or inclined else -0.537),
+                    (s * 0.507, y0, z_top),
+                    0.029,
+                    steel,
+                )
+                rod((s * 0.507, y0, z_top), (s * 0.507, y0, 0.417 if not preacher_m else 0.04), 0.048, black)
 
 
 def camera_station():
@@ -163,6 +186,10 @@ def camera_station():
             focus.z = 0.171 if standing else 0.389
         if smith:
             size = max(size, 2.66)
+        if name == "machine-bicep-curl":
+            cam.location = (2.6, -3.7, 1.32)
+            focus = V((0, -0.18, 0.14))
+            size = 2.08
         if name == "machine-preacher-curl":
             cam.location = (2.3, -3.9, 1.35)
             focus = V((0, -0.22, 0.14))
@@ -195,6 +222,8 @@ def animate_station(u):
         if name == "smith-machine-reverse-grip-bent-over-row"
         else 1.064
         if row
+        else 0.08 * u
+        if name == "behind-the-neck-lat-pulldown"
         else -0.105 * u
         if pulldown and "neck" not in name
         else 0
@@ -208,7 +237,11 @@ def animate_station(u):
         else V((0, 0, 0))
     )
     pose("body", P, B)
-    pose("head", P + B @ V((0, 0, 0.64)), rx(0.76 * pitch))
+    pose(
+        "head",
+        P + B @ V((0, 0, 0.64)),
+        rx(0.14 * u if name == "behind-the-neck-lat-pulldown" else 0.76 * pitch),
+    )
     for s in (-1, 1):
         T = rx(
             -0.47
@@ -243,16 +276,21 @@ def animate_station(u):
             )
             pole = V((s, 0.42, -0.95))
         elif pulldown:
-            close = "v-bar" in name
-            H = V(
-                (
-                    s * (0.086 if close else 0.427),
-                    -0.18 if close else 0.181,
-                    0.997 + 0.112 * (1 - u) - 0.519 * u,
+            if name == "behind-the-neck-lat-pulldown":
+                H = V((s * 0.42, 0.12 + 0.11 * u, 1.165 - 0.505 * u))
+                pole = V((s * 0.95, 0.30, -0.85))
+                turn = 0
+            else:
+                close = "v-bar" in name
+                H = V(
+                    (
+                        s * (0.086 if close else 0.427),
+                        -0.18 if close else 0.181,
+                        0.997 + 0.112 * (1 - u) - 0.519 * u,
+                    )
                 )
-            )
-            pole = V((s, 0.42, -1))
-            turn = pi / 2 if close else 0
+                pole = V((s, 0.42, -1))
+                turn = pi / 2 if close else 0
         elif row:
             if seated_chest_row:
                 H = A + V((s * (0.04 + 0.04 * u), -0.58 + 0.38 * u, -0.10 - 0.06 * u))
@@ -277,9 +315,18 @@ def animate_station(u):
                 pole = B @ V((s * 0.32, 1, -0.38))
                 turn = pi if "reverse" in name else 0
         elif shrug:
-            A.z += 0.078 * u
-            H = A + V((s * 0.101, -0.111, -0.609))
-            turn = 0 if smith else pi / 2
+            if smith:
+                A.z += 0.132 * u
+                A.x -= s * 0.012 * u
+                H = V((s * 0.312, -0.165, A.z - 0.598))
+                pole = V((s * 0.90, 0.35, -0.40))
+                turn = 0
+            else:
+                A.z += 0.135 * u
+                A.x -= s * 0.014 * u
+                H = V((s * 0.335, 0.01, A.z - 0.602))
+                pole = V((s * 0.85, 0.45, -0.50))
+                turn = pi / 2
         elif "upright" in name:
             H = V((s * 0.175, -0.205, -0.042 + 0.471 * u))
             pole = V((s, 0, 0.5))
@@ -313,6 +360,10 @@ def animate_station(u):
                 t = 0.65 + 1.85 * u
                 H = A + V((s * 0.02, -0.22 - 0.30 * sin(t), -0.18 - 0.30 * cos(t)))
                 pole = V((s * 0.27, -0.383, -0.94))
+            elif name == "machine-bicep-curl":
+                t = 0.62 + 1.65 * u
+                H = A + V((s * 0.015, -0.205 - 0.315 * sin(t), -0.215 - 0.315 * cos(t)))
+                pole = V((s * 0.12, -0.45, -1.0))
             else:
                 t = 0.74 + 1.83 * (u if "curl" in name else 1 - u)
                 H = A + V((s * 0.019, -0.211 - 0.318 * sin(t), -0.203 - 0.318 * cos(t)))
@@ -326,7 +377,7 @@ def animate_station(u):
             turn = pi / 2
         H = A + (H - A).normalized() * min(0.631, (H - A).length)
         fly_handle = name in ("machine-chest-fly", "machine-reverse-fly", "pec-deck")
-        dip_handle = name in ("seated-dip-machine", "plate-loaded-seated-dip-machine")
+        dip_handle = name in ("seated-dip-machine", "plate-loaded-seated-dip-machine", "plate-loaded-shrug")
         guide = V((0,0,1)) if fly_handle else V((0,1,0)) if dip_handle else None
         axis = hold(s, A, H, pole, B, turn, guide)
         if name.startswith("bodyweight"):
@@ -337,9 +388,30 @@ def animate_station(u):
                 ("load", s), (s * 0.764, H.y, H.z), (s * 0.839, H.y, H.z), 0.136, black
             )
         elif pulldown:
-            top = V((0, H.y, H.z + 0.112))
-            segment("cord", top, (0, -0.074, 1.408))
-            segment(s, H, top, 0.019)
+            if name == "behind-the-neck-lat-pulldown":
+                top = V((0, H.y, H.z + 0.075))
+                segment("cord", top, (0, 0.18, 1.408))
+                segment(s, H, top, 0.019)
+            else:
+                top = V((0, H.y, H.z + 0.112))
+                segment("cord", top, (0, -0.074, 1.408))
+                segment(s, H, top, 0.019)
+        elif name == "plate-loaded-shrug":
+            pivot_sh = V((s * 0.44, -0.62, -0.05))
+            arm_end = V((s * 0.42, 0.01, H.z))
+            segment(("lever", s), pivot_sh, arm_end, 0.024)
+            segment(("cross", s), arm_end, H + V((0, -0.095, 0)), 0.020)
+            segment(("handle", s), H + V((0, -0.095, 0)), H + V((0, 0.095, 0)), 0.019, black)
+            horn_base = pivot_sh.lerp(arm_end, 0.46)
+            segment(("horn", s), horn_base, horn_base + V((s * 0.14, 0, 0)), 0.022, steel)
+            segment(("disc", s), horn_base + V((s * 0.03, 0, 0)), horn_base + V((s * 0.105, 0, 0)), 0.145, black)
+            continue
+        elif name == "machine-bicep-curl":
+            link = V((s * 0.45, -0.34, 0.20))
+            joint = V((s * 0.33, H.y, H.z))
+            segment(("lever", s), link, joint, 0.022)
+            segment(("handle", s), H - V((s * 0.055, 0, 0)), joint, 0.019, black)
+            continue
         else:
             link = (
                 V((s * 0.507, -0.34, 0.04))
@@ -375,7 +447,7 @@ def build_rails():
     if assisted:
         rod((-0.78, 0, 1.119), (0.78, 0, 1.119), 0.021, steel)
         for s in (-1, 1):
-            rod((s * 0.577, 0.116, -0.928), (s * 0.577, 0, 1.119), 0.026, steel)
+            rod((s * 0.577, 0.116, -0.955), (s * 0.577, 0, 1.119), 0.026, steel)
     elif captain:
         pad((0, 0.162, 0.216), (0.365, 0.067, 0.477))
         for s in (-1, 1):
@@ -417,6 +489,9 @@ def rail_camera():
         cam.location = (3, -2, -1.22)
     if assisted:
         return V((0, 0, 0.23)), 2.82
+    if name == "rings-inverted-row":
+        cam.location = (3.2, 3.3, 1.35)
+        return V((0, 0.08, 0.12)), 2.45
     if row or "face" in name:
         return V((0, -0.021, 0.224)), 2.59
     if name == "ring-push-up":
@@ -444,7 +519,7 @@ def hoop(s, H):
 
 def animate_rails(u):
     if assisted:
-        P = V((0, 0.133, 0.489 * u))
+        P = V((0, 0.095, -0.065 + 0.555 * u))
         B = rx(-0.084 * u)
     elif captain:
         P = V((0, 0, 0))

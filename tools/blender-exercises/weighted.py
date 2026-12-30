@@ -149,6 +149,15 @@ def setup_weighted():
     if chair:
         pad((0, -0.07, -0.149), (0.34, 0.36, 0.08))
         support((0, -0.08, -0.18), -0.51)
+    if name in ("seated-barbell-overhead-press", "seated-db-press"):
+        pad((0, 0.145, 0.24), (0.31, 0.075, 0.78))
+        rod((0, 0.19, -0.54), (0, 0.19, 0.52), 0.028, steel)
+        rod((0, -0.08, -0.54), (0, 0.19, -0.54), 0.028, steel)
+    if name == "seated-barbell-overhead-press":
+        for sx in (-1, 1):
+            rod((sx * 0.56, 0.16, -0.54), (sx * 0.56, 0.16, 0.96), 0.024, steel)
+            rod((sx * 0.56, -0.18, -0.54), (sx * 0.56, 0.28, -0.54), 0.028, black)
+            rod((sx * 0.56, 0.16, 0.56), (sx * 0.56, 0.04, 0.56), 0.020, black)
     if "preacher" in name:
         pad((0, -0.13, 0.28), (0.56, 0.075, 0.38), -0.74)
         support((0, -0.22, 0.16), -0.51)
@@ -206,6 +215,8 @@ def camera_weighted():
     cam.location = (3, 3.7, 2.4 if bent else 1.3) if pull else (3.4, -3.9, 1.36)
     if kettlebell and not pull and not extension:
         cam.location = (1.22, -4.8, 1.43)
+    if name == "double-kettlebell-bicep-curl":
+        cam.location = (1.95, -4.55, 1.42)
     if name in ("barbell-preacher-curl", "db-preacher-curl"):
         cam.location = (2.1, -4.3, 1.35)
     if name == "barbell-rear-delt-row":
@@ -308,6 +319,9 @@ def animate_weighted(u):
                 if name == "chest-supported-dumbbell-shrug":
                     A += B @ V((0, 0.055 * u, 0.125 * u))
                     delta = V((s * 0.109, -0.07, -0.60 + 0.04 * u))
+                elif name == "kettlebell-shrug":
+                    A += B @ V((-s * 0.014 * u, 0.025 * u, 0.125 * u))
+                    delta = V((s * 0.109, -0.07, -0.613))
                 else:
                     A += B @ V((0, 0.033 * u, 0.068 * u))
                     delta = V((s * 0.109, -0.07, -0.613))
@@ -418,9 +432,11 @@ def lift_path(s, u, B):
             "ez-bar-overhead-extension",
             "overhead-tricep-extension",
             "dumbbell-tricep-extension",
+            "kettlebell-overhead-tricep-extension",
+            "single-arm-dumbbell-overhead-tricep-extension",
         ):
             theta = 2.22 * (1 - u) + 0.06
-            x_h = 0.052 if shared else (0.150 if bar else 0.155)
+            x_h = 0.052 if shared else (0.150 if bar else 0.145)
             d = V((s * (x_h - 0.212), -0.02 + 0.335 * sin(theta), 0.292 + 0.335 * cos(theta)))
             return d, V((s * 0.08, -0.25, 1.0)), neutral if not shared else 0
         theta = 2.28 * (1 - u) + 0.06
@@ -429,6 +445,14 @@ def lift_path(s, u, B):
         return d, V((s * 0.16, -0.62, 1)), neutral if not shared else 0
     if curling or name == "dumbbell-curl-and-press" and u < 0.5:
         t = u if curling else 2 * u
+        if name == "double-kettlebell-bicep-curl":
+            theta = 0.05 + 2.22 * t
+            d = V((s * 0.045, -0.015 - 0.335 * sin(theta), -0.298 - 0.335 * cos(theta)))
+            return d, V((s * 0.14, 1.0, -0.65)), 0
+        if name == "spider-curl":
+            theta = 0.06 + 2.02 * t
+            d = V((s * 0.03, -0.02 - 0.340 * sin(theta), -0.298 - 0.340 * cos(theta)))
+            return d, V((s * 0.06, 0.25, -1.0)), 0
         if name == "kettlebell-curl":
             theta = 0.38 + 2.18 * t
             d = V((s * -0.144, -0.08 - 0.32 * sin(theta), -0.28 - 0.32 * cos(theta)))
@@ -477,6 +501,8 @@ def lift_path(s, u, B):
 
 
 def bell_orientation(s, u, turn):
+    if name == "double-kettlebell-bicep-curl":
+        return rx(-0.62 * u)
     if name == "one-arm-kettlebell-bottoms-up-press":
         return rx(pi)
     if shared and not kettlebell:

@@ -1033,7 +1033,7 @@ def press_arm(A, s, u):
     if name.startswith("paused-"):
         u = min(1.0, u * 1.2)
     if fly:
-        if name == "db-fly":
+        if name in ("db-fly", "incline-dumbbell-fly", "decline-db-fly"):
             theta = -0.18 + 1.30 * u
             radius = 0.525
             target = V(

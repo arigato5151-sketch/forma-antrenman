@@ -43,7 +43,7 @@ VIEW_YAW = {
     "kettlebell-halo": 84,
     "seated-dip-machine": -105,
     "plate-loaded-seated-dip-machine": -105,
-    "machine-triceps-extension": -75,
+    "machine-triceps-extension": -108,
     "side-lying-lateral-raise": 180,
     "dumbbell-calf-raise": -75,
     "upright-row": -107,
@@ -71,6 +71,16 @@ FLOOR_Z_OVERRIDES = {
     "barbell-calf-raise": -1.125,
     "donkey-calf-raise": -1.04,
     "ring-dips": -1.15,
+    "seated-barbell-overhead-press": -0.545,
+    "seated-db-press": -0.545,
+    "machine-triceps-extension": -0.555,
+    "machine-bicep-curl": -0.545,
+}
+
+CLEAN_BICEPS_IDS = {
+    "double-kettlebell-bicep-curl",
+    "spider-curl",
+    "machine-bicep-curl",
 }
 
 CLEAN_TRICEPS_IDS = {
@@ -85,6 +95,11 @@ CLEAN_TRICEPS_IDS = {
     "ez-bar-overhead-extension",
     "overhead-tricep-extension",
     "dumbbell-tricep-extension",
+    "kettlebell-overhead-tricep-extension",
+    "single-arm-dumbbell-overhead-tricep-extension",
+    "single-arm-tricep-pushdown",
+    "v-bar-tricep-pushdown",
+    "machine-triceps-extension",
     "seated-dip-machine",
     "plate-loaded-seated-dip-machine",
     "kettlebell-close-grip-floor-press",
@@ -94,6 +109,7 @@ LATERAL_TRICEPS_IDS = {
     "assisted-dips",
     "ring-dips",
     "weighted-dips",
+    "machine-triceps-extension",
     "seated-dip-machine",
     "plate-loaded-seated-dip-machine",
 }
@@ -368,11 +384,19 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
                         in_seg = (t >= 0.14) & (t <= 0.88) & (r < 0.095)
                         face = r_vec[:, 1] > 0.004
                 elif muscle == "biceps_brachii":
-                    in_seg = (t >= 0.14) & (t <= 0.88) & (r < 0.095)
-                    face = (r_vec[:, 1] < -0.004)
+                    if entry.get("id") in CLEAN_BICEPS_IDS:
+                        in_seg = (t >= 0.14) & (t <= 0.84) & (r < 0.095)
+                        face = r_vec[:, 1] < 0.012
+                    else:
+                        in_seg = (t >= 0.14) & (t <= 0.88) & (r < 0.095)
+                        face = (r_vec[:, 1] < -0.004)
                 else:  # brachialis
-                    in_seg = (t >= 0.42) & (t <= 0.90) & (r < 0.095)
-                    face = (r_vec[:, 0] * side_sign > 0.012)
+                    if entry.get("id") in CLEAN_BICEPS_IDS:
+                        in_seg = (t >= 0.58) & (t <= 0.90) & (r < 0.095)
+                        face = (r_vec[:, 0] * side_sign > 0.015) & (r_vec[:, 1] > -0.008)
+                    else:
+                        in_seg = (t >= 0.42) & (t <= 0.90) & (r < 0.095)
+                        face = (r_vec[:, 0] * side_sign > 0.012)
             else:  # lowerarm
                 in_seg = (t >= 0.08) & (t <= 0.86) & (r < 0.075)
                 if muscle == "forearm_extensors":
@@ -457,6 +481,109 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
                 0.5 + np.minimum(0.045 * (1.0 - delt_d), ax - 0.178) / 0.015, 0.0, 1.0
             ).astype(np.float32)
             np.maximum(pri, np.maximum(trap, delt), out=pri)
+        elif ex_id in ("kettlebell-shrug", "smith-machine-shrug", "plate-loaded-shrug"):
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            trap_z = np.minimum(zz - (1.165 + 0.70 * ax), (1.445 - 0.55 * ax) - zz)
+            trap_x = np.minimum(ax - 0.012, 0.175 - ax)
+            trap_y = yy - 0.005
+            trap = np.clip(
+                0.5 + np.minimum(np.minimum(trap_z, trap_x), trap_y) / 0.016, 0.0, 1.0
+            ).astype(np.float32)
+            np.maximum(pri, trap, out=pri)
+        elif ex_id == "rings-inverted-row":
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            trap_z = np.minimum(zz - (1.16 + 0.65 * ax), (1.44 - 0.52 * ax) - zz)
+            trap_x = np.minimum(ax - 0.012, 0.175 - ax)
+            trap_y = yy - 0.005
+            trap = np.clip(
+                0.5 + np.minimum(np.minimum(trap_z, trap_x), trap_y) / 0.016, 0.0, 1.0
+            ).astype(np.float32)
+            rhomb_z = np.minimum(zz - 1.18, 1.35 - zz)
+            rhomb_x = np.minimum(ax - 0.012, 0.125 - ax)
+            rhomb_y = yy - 0.035
+            rhomb = np.clip(
+                0.5 + np.minimum(np.minimum(rhomb_z, rhomb_x), rhomb_y) / 0.016, 0.0, 1.0
+            ).astype(np.float32)
+            lat_z = np.minimum(zz - 1.03, 1.29 - zz)
+            lat_x = np.minimum(ax - 0.075, 0.192 - ax)
+            lat_y = yy + 0.045
+            lat = np.clip(
+                0.5 + np.minimum(np.minimum(lat_z, lat_x), lat_y) / 0.016, 0.0, 1.0
+            ).astype(np.float32)
+            np.maximum(pri, np.maximum(np.maximum(trap, rhomb), lat), out=pri)
+        elif ex_id == "single-arm-chest-supported-dumbbell-row":
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            active_side = (dst_pts[:, 0] > 0.0).astype(np.float32)
+            lat_z = np.minimum(zz - 1.03, 1.29 - zz)
+            lat_x = np.minimum(ax - 0.055, 0.190 - ax)
+            lat_y = yy + 0.025
+            lat = np.clip(
+                0.5 + np.minimum(np.minimum(lat_z, lat_x), lat_y) / 0.016, 0.0, 1.0
+            ).astype(np.float32)
+            rhomb_z = np.minimum(zz - 1.18, 1.35 - zz)
+            rhomb_x = np.minimum(ax - 0.012, 0.125 - ax)
+            rhomb_y = yy - 0.035
+            rhomb = np.clip(
+                0.5 + np.minimum(np.minimum(rhomb_z, rhomb_x), rhomb_y) / 0.016, 0.0, 1.0
+            ).astype(np.float32)
+            np.maximum(pri, np.maximum(lat, rhomb) * active_side, out=pri)
+            pri = np.where(dst_pts[:, 0] <= -0.006, 0.0, pri)
+        elif ex_id == "renegade-row":
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            lat_z = np.minimum(zz - 1.03, 1.29 - zz)
+            lat_x = np.minimum(ax - 0.055, 0.190 - ax)
+            lat_y = yy + 0.025
+            lat = np.clip(
+                0.5 + np.minimum(np.minimum(lat_z, lat_x), lat_y) / 0.016, 0.0, 1.0
+            ).astype(np.float32)
+            rhomb_z = np.minimum(zz - 1.18, 1.35 - zz)
+            rhomb_x = np.minimum(ax - 0.012, 0.125 - ax)
+            rhomb_y = yy - 0.035
+            rhomb = np.clip(
+                0.5 + np.minimum(np.minimum(rhomb_z, rhomb_x), rhomb_y) / 0.016, 0.0, 1.0
+            ).astype(np.float32)
+            pri = np.where(dst_pts[:, 0] > 0.0, np.maximum(pri, np.maximum(lat, rhomb)), 0.0)
+            sec = np.where((dst_pts[:, 0] < -0.01) & (ax > 0.21), 0.0, sec)
+        elif ex_id == "archer-pull-ups":
+            pri = np.where(dst_pts[:, 0] > 0.0, pri, 0.0)
+        elif ex_id in (
+            "paused-incline-bench-press",
+            "smith-machine-incline-bench-press",
+            "seated-barbell-overhead-press",
+            "seated-db-press",
+        ):
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            ant_d = (
+                ((ax - 0.205) / 0.052) ** 2
+                + ((yy + 0.042) / 0.048) ** 2
+                + ((zz - 1.325) / 0.055) ** 2
+            )
+            ant_delt = np.clip(
+                0.5 + np.minimum(0.045 * (1.0 - ant_d), np.minimum(ax - 0.162, -0.008 - yy)) / 0.014,
+                0.0,
+                1.0,
+            ).astype(np.float32)
+            np.maximum(pri, ant_delt, out=pri)
+            if ex_id == "seated-db-press":
+                lat_d = (
+                    ((ax - 0.222) / 0.052) ** 2
+                    + ((yy + 0.008) / 0.058) ** 2
+                    + ((zz - 1.330) / 0.062) ** 2
+                )
+                lat_delt = np.clip(
+                    0.5 + np.minimum(0.045 * (1.0 - lat_d), ax - 0.178) / 0.015, 0.0, 1.0
+                ).astype(np.float32)
+                np.maximum(pri, lat_delt, out=pri)
         sec = np.clip(sec * (1.0 - pri * 0.85), 0.0, 1.0)
         pri = np.clip(pri, 0.0, 1.0)
 
@@ -822,6 +949,8 @@ def setup_studio(scene, cam, target_obj, exercise_id=""):
     add_area("RimLight", target + cam_fwd * 2.3 - cam_right * 0.7 + cam_up * 2.3, 260.0, 1.3, (0.98, 0.99, 1.0))
     if exercise_id in BRIDGE_GLUTE_IDS:
         add_area("BounceLight", Vector((2.2, 0.6, -0.45)), 95.0, 2.2, (1.0, 0.96, 0.94))
+    elif exercise_id == "rings-inverted-row":
+        add_area("BounceLight", Vector((1.6, 1.4, -0.10)), 110.0, 2.2, (1.0, 0.96, 0.94))
 
 
 def configure_cycles(scene, args):
