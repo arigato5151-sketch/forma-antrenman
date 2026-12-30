@@ -1,18 +1,20 @@
 from math import asin, sqrt
 
 prone = "push-up" in name
-rise = {"incline-push-ups": 0.32, "deficit-push-ups": 0.105}.get(name, 0)
+rise = {"incline-push-ups": 0.48, "deficit-push-ups": 0.105}.get(name, 0)
 step = 0.33 if name == "decline-push-up" else 0
 width = {
     "wide-grip-push-ups": 0.414,
     "diamond-push-ups": 0.092,
     "close-grip-push-ups": 0.166,
 }.get(name, 0.264)
-wy = -0.32 if name == "pseudo-planche-push-ups" else -0.46
+wy = -0.32 if name == "pseudo-planche-push-ups" else (-0.44 if name == "incline-push-ups" else -0.46)
 
 
 def setup_mat():
-    if rise:
+    if name == "incline-push-ups":
+        pad((0, wy - 0.10, rise / 2), (0.82, 0.36, rise))
+    elif rise:
         for s in (-1, 1):
             pad((s * width, wy - 0.06, rise / 2), (0.195, 0.30, rise))
     if step:
@@ -21,10 +23,40 @@ def setup_mat():
 
 def camera_mat():
     cam.location = (4, -1.25, -1.45) if prone else (3, -1.35, 2.7)
-    if rise or step: cam.location=(4,-1.6,1.28)
+    if rise or step:
+        cam.location = (4, -1.6, 1.28)
     focus = V((0, 0, 0.32 + rise * 0.65)) if prone else V((0, 0, 0.36))
+    scale = 2.35 if prone else 2.48
+    if name == "decline-push-up":
+        cam.location = (3.4, -2.55, 0.32)
+        focus = V((0, 0.12, 0.34))
+        scale = 2.28
+    elif name == "deficit-push-ups":
+        cam.location = (3.4, -2.55, 0.28)
+        focus = V((0, -0.02, 0.28))
+        scale = 2.25
+    elif name == "incline-push-ups":
+        cam.location = (3.4, -2.55, 0.42)
+        focus = V((0, -0.04, 0.54))
+        scale = 2.38
+    elif name == "pseudo-planche-push-ups":
+        cam.location = (3.3, -2.45, 0.26)
+        focus = V((0, -0.02, 0.26))
+        scale = 2.22
+    elif name == "clap-push-ups":
+        cam.location = (3.4, -2.55, 0.34)
+        focus = V((0, -0.02, 0.38))
+        scale = 2.35
+    elif name == "lying-leg-raise":
+        cam.location = (3.4, -1.35, 1.55)
+        focus = V((0, -0.05, 0.42))
+        scale = 2.45
+    elif name == "v-ups":
+        cam.location = (3.4, -1.35, 1.55)
+        focus = V((0, -0.04, 0.42))
+        scale = 2.48
     cam.rotation_euler = (focus - cam.location).to_track_quat("-Z", "Y").to_euler()
-    cam.data.ortho_scale = 2.35 if prone else 2.48
+    cam.data.ortho_scale = scale
 
 
 def mat_mask(x, y, z):
@@ -101,12 +133,32 @@ def animate_mat(u):
     if not prone:
         return animate_core(u)
     knee = name == "knee-push-ups"
-    jump = max(0, 1 - u * 4) ** 2 if name in ("clap-push-ups", "plyo-push-up") else 0
-    clap = jump if name == "clap-push-ups" else 0
+    if name == "clap-push-ups":
+        if u <= 0.5:
+            depth = 0.5 - 0.5 * cos(pi * u / 0.5)
+            jump = 0.0
+        elif u < 0.68:
+            t_up = (u - 0.5) / 0.18
+            depth = 0.5 + 0.5 * cos(pi * t_up)
+            jump = 0.0
+        else:
+            depth = 0.0
+            air = (u - 0.68) / 0.32
+            jump = air * air * (3 - 2 * air)
+        clap = jump ** 0.85
+    else:
+        depth = u
+        jump = max(0, 1 - u * 4) ** 2 if name == "plyo-push-up" else 0
+        clap = 0
     pivot = V((0, 0.42, 0.076)) if knee else V((0, 0.85, 0.163 + step))
     length = 0.45 if knee else 0.85
-    high = 0.58 - (width - 0.21) ** 2 - 0.035 * (wy > -0.4) - 0.06 * (rise > 0.2)
-    height = rise + high * (1 - u) + (0.16 if rise else 0.20) * u + 0.14 * jump
+    high = (
+        0.555
+        if name == "incline-push-ups"
+        else 0.58 - (width - 0.21) ** 2 - 0.035 * (wy > -0.4) - 0.06 * (rise > 0.2)
+    )
+    bottom_h = 0.22 if name == "incline-push-ups" else (0.16 if rise else 0.20)
+    height = rise + high * (1 - depth) + bottom_h * depth + (0.22 if name == "clap-push-ups" else 0.14) * jump
     if step:
         height += .028*u  # keep the head clear of the floor
     slope = asin((height - pivot.z - 0.025) / (length + 0.535))
@@ -126,7 +178,10 @@ def animate_mat(u):
         pose("shin" + k, K, L)
         pose("foot" + k, K + L @ V((s * 0.029, 0, -0.40)), L if knee else rx(pi / 2))
         A = P + B @ V((s * 0.212, 0.025, 0.535))
-        W = V((s * (width - 0.238 * clap), wy, (0.04 if knee else 0.0345) + rise + jump * 0.21))
+        if name == "clap-push-ups":
+            W = V((s * (width - 0.228 * clap), wy + 0.04 * clap, 0.0345 + jump * 0.38))
+        else:
+            W = V((s * (width - 0.238 * clap), wy, (0.04 if knee else 0.0345) + rise + jump * 0.21))
         turn = 0.43 if name == "diamond-push-ups" else (-0.78 if wy > -0.4 else 0)
         hand = rz(-s * turn) @ rx(-pi / 2) @ rz(-s * pi / 2 * (1 - clap))
         reach(s, A, W, V((s * (0.22 if width < 0.2 else 0.8), 1, 0)), hand)
@@ -147,7 +202,7 @@ def animate_core(u):
         "bicycle-crunch": 0.31,
         "cross-body-crunch": 0.43 * u,
         "heel-touches": 0.22,
-        "v-ups": 0.68 * u,
+        "v-ups": 0.80 * u,
         "jackknife-sit-up": 0.78 * u,
         "cocoons": 0.54 * u,
         "flutter-kicks": 0.14,
@@ -164,8 +219,8 @@ def animate_core(u):
         lift, bend, spread = 0.80, 1.91, 0
         if fold:
             lift, bend = (
-                0.055 + (2.17 if tuck else 0.88 if name == "v-ups" else 1.37) * u,
-                (1.96 if tuck else 0.22 if name == "jackknife-sit-up" else 0.03) if name != "v-ups" else 0.03,
+                0.055 + (2.17 if tuck else 1.02 if name == "v-ups" else 1.37) * u,
+                (1.96 if tuck else 0.22 if name == "jackknife-sit-up" else 0.03) if name != "v-ups" else -0.05,
             )
             if name != "v-ups":
                 bend *= u
@@ -175,15 +230,17 @@ def animate_core(u):
         if cross and s == 1:
             lift, bend = 0.80 + 1.36 * u, 1.91
         if name == "lying-leg-raise":
-            lift, bend = 0.05 + 1.49 * u, 0.04
+            lift, bend = 0.05 + 1.50 * u, -0.04
         if reverse:
             lift, bend = 1.53 + 0.88 * u, 1.59
         if name == "flutter-kicks":
             lift, bend = 0.32 + 0.24 * s * wave, 0.045
         if scissors:
             lift, bend, spread = 0.28 + 0.116 * s, 0.03, 0.33 * wave - 0.15
-        T = rz(s * spread) @ rx(-pi / 2 - lift)
-        L = rz(s * spread) @ rx(-pi / 2 - lift + bend)
+        adduct_t = ry(s * 0.125) if name in ("lying-leg-raise", "v-ups") else ry(0)
+        adduct_l = ry(s * 0.09) if name in ("lying-leg-raise", "v-ups") else ry(0)
+        T = rz(s * spread) @ rx(-pi / 2 - lift) @ adduct_t
+        L = rz(s * spread) @ rx(-pi / 2 - lift + bend) @ adduct_l
         H = P + V((s * 0.113, 0, 0))
         K = H + T @ V((s * 0.034, 0, -0.45))
         pose("thigh" + k, H, T)
@@ -205,7 +262,7 @@ def animate_core(u):
             reach(s, A, W, pole, palm)
             continue
         elif fold:
-            arc = 0.16 + u * (2.88 if tuck else 2.15 if name == "v-ups" else 2.24)
+            arc = 0.16 + u * (2.88 if tuck else 2.28 if name == "v-ups" else 2.24)
             W = A + V((0, 0.56 * cos(arc), 0.56 * sin(arc)))
             pole = V((s, 0, 0))
         elif heels:

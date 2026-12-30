@@ -85,6 +85,9 @@ FLOOR_Z_OVERRIDES = {
     "horizontal-leg-press": -0.540,
     "single-arm-machine-shoulder-press": -0.540,
     "plate-loaded-lateral-raise": -0.540,
+    "straight-bar-dips": -1.16,
+    "pike-push-ups": 0.0,
+    "one-arm-kettlebell-floor-glute-bridge-press": -0.105,
 }
 
 CLEAN_BICEPS_IDS = {
@@ -127,6 +130,13 @@ LATERAL_TRICEPS_IDS = {
     "dumbbell-push-press",
     "one-arm-kettlebell-shoulder-press",
     "single-arm-machine-shoulder-press",
+    "decline-push-up",
+    "deficit-push-ups",
+    "incline-push-ups",
+    "pseudo-planche-push-ups",
+    "pike-push-ups",
+    "clap-push-ups",
+    "straight-bar-dips",
 }
 
 BRIDGE_GLUTE_IDS = {
@@ -140,6 +150,7 @@ BRIDGE_GLUTE_IDS = {
     "single-leg-hip-thrust",
     "high-foot-leg-press",
     "plate-loaded-glute-drive",
+    "one-arm-kettlebell-floor-glute-bridge-press",
 }
 
 
@@ -485,6 +496,18 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
                     ham = np.where((t_b >= 0.18) & (t_b <= 0.85) & (r < 0.115) & (r_vec[:, 1] > 0.005), 1.0, 0.0).astype(np.float32)
                     np.maximum(sec, ham, out=sec)
                 sec = np.where((yy < -0.015) & (zz < 0.73), sec * 0.42, sec)
+            if ex_id == "one-arm-kettlebell-floor-glute-bridge-press":
+                left_m = (dst_pts[:, 0] > 0.0).astype(np.float32)
+                pec_z = np.minimum(zz - 1.202, 1.356 - zz)
+                pec_x = np.minimum(ax - 0.012, 0.188 - ax)
+                pec_y = -0.072 - yy
+                pec = (
+                    np.clip(0.5 + np.minimum(np.minimum(pec_z, pec_x), pec_y) / 0.016, 0.0, 1.0).astype(np.float32)
+                    * left_m
+                )
+                np.maximum(pri, pec, out=pri)
+                # Dinlenen sağ kol/omuzdaki (x < -0.01, zz > 1.00) yanlış turuncu sızıntıyı temizle; bilateral hamstring (zz <= 0.90) kalsın
+                sec = np.where((dst_pts[:, 0] < -0.01) & (zz > 1.00), 0.0, sec)
         elif ex_id == "seated-calf-raise":
             ax = np.abs(dst_pts[:, 0])
             yy = dst_pts[:, 1]
@@ -665,6 +688,7 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
             "plate-loaded-lateral-raise",
             "cable-front-raise",
             "straight-bar-cable-front-raise",
+            "pike-push-ups",
         ):
             ax = np.abs(dst_pts[:, 0])
             yy = dst_pts[:, 1]
@@ -699,6 +723,7 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
                 "plate-loaded-lateral-raise",
                 "straight-bar-cable-front-raise",
                 "cable-front-raise",
+                "pike-push-ups",
             ):
                 lat_d = (
                     ((ax - 0.224) / 0.054) ** 2
@@ -726,6 +751,47 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
                 sec = np.where((yy < -0.055) & (zz > 1.245) & (ax < 0.170), sec * 0.48, sec)
             if unilat_l:
                 pri = np.where(dst_pts[:, 0] <= -0.006, 0.0, pri)
+        elif ex_id in (
+            "decline-push-up",
+            "deficit-push-ups",
+            "incline-push-ups",
+            "pseudo-planche-push-ups",
+            "clap-push-ups",
+        ):
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            pec_z = np.minimum(zz - 1.202, 1.356 - zz)
+            pec_x = np.minimum(ax - 0.012, 0.188 - ax)
+            pec_y = -0.072 - yy
+            pec = np.clip(
+                0.5 + np.minimum(np.minimum(pec_z, pec_x), pec_y) / 0.016, 0.0, 1.0
+            ).astype(np.float32)
+            np.maximum(pri, pec, out=pri)
+            if ex_id == "pseudo-planche-push-ups":
+                # primaryMuscles: ['anterior_deltoid', 'pectoralis_major'] -> ön omuz birincil KIRMIZI!
+                ant_d = (
+                    ((ax - 0.205) / 0.055) ** 2
+                    + ((yy + 0.042) / 0.050) ** 2
+                    + ((zz - 1.328) / 0.058) ** 2
+                )
+                ant_delt = np.clip(
+                    0.5 + np.minimum(0.045 * (1.0 - ant_d), np.minimum(ax - 0.162, -0.008 - yy)) / 0.014,
+                    0.0,
+                    1.0,
+                ).astype(np.float32)
+                np.maximum(pri, ant_delt, out=pri)
+        elif ex_id == "russian-twist":
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            hf_z = np.minimum(zz - 0.855, 0.975 - zz)
+            hf_x = np.minimum(ax - 0.055, 0.148 - ax)
+            hf_y = -0.052 - yy
+            hf = np.clip(
+                0.5 + np.minimum(np.minimum(hf_z, hf_x), hf_y) / 0.016, 0.0, 1.0
+            ).astype(np.float32)
+            np.maximum(sec, hf, out=sec)
         sec = np.clip(sec * (1.0 - pri * 0.85), 0.0, 1.0)
         pri = np.clip(pri, 0.0, 1.0)
 
@@ -1093,6 +1159,14 @@ def setup_studio(scene, cam, target_obj, exercise_id=""):
         add_area("BounceLight", Vector((2.2, 0.6, -0.45)), 95.0, 2.2, (1.0, 0.96, 0.94))
     elif exercise_id == "rings-inverted-row":
         add_area("BounceLight", Vector((1.6, 1.4, -0.10)), 110.0, 2.2, (1.0, 0.96, 0.94))
+    elif exercise_id in (
+        "decline-push-up",
+        "deficit-push-ups",
+        "incline-push-ups",
+        "pseudo-planche-push-ups",
+        "clap-push-ups",
+    ):
+        add_area("BounceLight", Vector((1.5, -1.8, -0.05)), 195.0, 2.2, (1.0, 0.97, 0.95))
 
 
 def configure_cycles(scene, args):

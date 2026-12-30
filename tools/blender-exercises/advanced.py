@@ -481,12 +481,12 @@ def floor_motion(u):
             # Keep the planted wrist fixed while the hips travel.
             from math import acos, hypot
             upward = name == "downward-dog-to-upward-dog"
-            bend = (.84 - .18*u if pike else .79 if name in ("downward-dog-pedal", "downward-dog-knee-tuck")
+            bend = (.89 - .21*u if pike else .79 if name in ("downward-dog-pedal", "downward-dog-knee-tuck")
                     else .79 - (.74 if upward else .445)*u)
             T = rx(pi/2 - bend)
             P = V((0, .704, .153)) + T @ V((0, 0, .85))
             wy = -.49 if pike else -.695
-            length = .562 - (.185*u if pike else 0)
+            length = .5678 - (.255*u if pike else 0)
             torso = hypot(.535, .025)
             depth, rise = P.y - wy, P.z - .044
             span = hypot(depth, rise)
@@ -794,6 +794,9 @@ def back_camera():
         cam.location = (
             (4, 1.26, -1.83) if "gluteus_maximus" in targets else (3, -1.68, -2.29)
         )
+    if name == "one-arm-kettlebell-floor-glute-bridge-press":
+        cam.location = (3.6, 1.15, 0.72)
+        return V((0, 0.02, 0.24)), 2.28
     if name in ("pilates-saw", "pilates-spine-stretch-forward", "back-extension"):
         cam.location = (3.11, 2.45, 2.54)
     if name == "supine-windshield-wipers":

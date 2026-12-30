@@ -195,12 +195,8 @@ def add_props(name, scene):
             for sign in (-1,1):
                 box((sign*.182,.88,-.089),(.035,.038,.138))
                 box((sign*.182,.86,-.04),(.039,.18,.039),rubber)
-    if name in ('decline-crunch', 'sit-ups', 'russian-twist'):
-        y, z, bottom = {
-            'decline-crunch': (-.55,.17,-.08),
-            'sit-ups': (-.55,.19,-.008),
-            'russian-twist': (-.65,.17,-.13),
-        }[name]
+    if name == 'decline-crunch':
+        y, z, bottom = (-.55, .17, -.08)
         roller((0,y,z), .57,.046)
         box((0,y,(bottom+z)/2),(.046,.046,z-bottom))
         box((0,y,bottom),(.52,.215,.032))

@@ -507,9 +507,10 @@ def build_rails():
     elif straight or row:
         z0 = 0.76 if row else -0.082
         y0 = 0.35 if row else -0.207
+        bottom_z = -1.16 if straight else -0.97
         rod((-0.718, y0, z0), (0.718, y0, z0), 0.021, steel)
         for s in (-1, 1):
-            rod((s * 0.664, y0, z0), (s * 0.664, y0, -0.97), 0.028, steel)
+            rod((s * 0.664, y0, z0), (s * 0.664, y0, bottom_z), 0.028, steel)
     else:
         for s in (-1, 1):
             rod((s * 0.31, -0.39, -0.078), (s * 0.31, 0.39, -0.078), 0.022, black)
@@ -541,6 +542,9 @@ def rail_camera():
         return V((0, -0.05, 0.18)), 2.35
     if lowdip:
         return V((0, -0.251, 0.114)), 2.26
+    if straight:
+        cam.location = (3.54, -2.51, 1.05)
+        return V((0, -0.10, -0.14)), 2.68
     return V((0, -0.102, -0.066)), 2.51
 
 
@@ -602,7 +606,7 @@ def animate_rails(u):
         turn = pi / 2
         T, L, R = (
             (rx(-0.18), rx(1.48), rx(1.52))
-            if name in ("dips", "ring-dips")
+            if name in ("dips", "ring-dips", "straight-bar-dips")
             else (rx(-0.16), rx(1.38), rx(1.42))
             if name == "weighted-dips"
             else (rx(-0.167), rx(0.85), rx(0.38))
