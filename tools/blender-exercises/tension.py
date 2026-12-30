@@ -303,6 +303,8 @@ if not hanging:
         anchor = V((0.38, -1.04, -0.77))
     if name == "cable-lateral-raise":
         anchor = V((-0.36, -0.29, -0.86))
+    if name == "cable-front-raise":
+        anchor = V((0.28, 0.85, -0.86))
     if seated_row:
         anchor = V((0, -1.22, 0.184))
 
@@ -337,12 +339,20 @@ def setup_cables():
     if name == "cable-bent-over-row":
         rod((0, -1.18, -0.95), (0, -1.18, 1.05), 0.032, steel)
         pad((0, -1.18, -0.95), (0.38, 0.34, 0.04))
+    if name == "cable-front-raise":
+        rod((0.28, 0.89, -0.95), (0.28, 0.89, 1.05), 0.032, steel)
+        pad((0.28, 0.89, -0.95), (0.38, 0.34, 0.04))
     if not (trx or band or dual):
         rod(anchor - V((0.043, 0, 0)), anchor + V((0.043, 0, 0)), 0.068, black)
 
 
 def camera_cables():
     cam.location = (3.64, 2.87, 1.58) if rear else (3.4, -3.04, 1.25)
+    if name == "cable-front-raise":
+        cam.location = (3.4, -2.55, 1.32)
+        cam.rotation_euler = (V((0.05, 0.05, 0.06)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+        cam.data.ortho_scale = 2.48
+        return
     if external:
         cam.location = (
             (1.8, 3.6, 1.75)
@@ -634,7 +644,7 @@ def animate_cables(u):
             )
     if name == "band-shoulder-external-rotation":
         segment("wire", middle, anchor, 0.018, black)
-    elif name == "single-arm-tricep-pushdown":
+    elif name in ("single-arm-tricep-pushdown", "cable-front-raise"):
         d_top = hands[1] + (anchor - hands[1]).normalized() * 0.125
         for j in (-1, 1):
             segment(("dhandle", j), hands[1] + grip_axis * j, d_top, 0.011, steel)

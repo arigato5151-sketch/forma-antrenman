@@ -159,6 +159,19 @@ def setup_station():
                 rod((s * 0.45, -0.34, -0.545), (s * 0.45, -0.34, 0.28), 0.026, steel)
                 rod((s * 0.45, -0.34, -0.545), (0, -0.34, -0.545), 0.026, steel)
                 rod((s * 0.42, -0.34, 0.20), (s * 0.48, -0.34, 0.20), 0.055, black)
+        elif name == "single-arm-machine-shoulder-press":
+            pad((0, 0.52, -0.05), (0.36, 0.20, 0.88))
+            for s in (-1, 1):
+                rod((s * 0.24, 0.52, -0.54), (s * 0.24, 0.52, 0.82), 0.026, steel)
+                rod((s * 0.507, 0.352, -0.54), (s * 0.507, 0.352, 0.702), 0.029, steel)
+                rod((s * 0.507, 0.352, 0.702), (s * 0.507, 0.352, 0.417), 0.048, black)
+                rod((s * 0.24, 0.52, -0.54), (0, -0.083, -0.54), 0.026, steel)
+            rod((-0.52, 0.52, 0.82), (0.52, 0.52, 0.82), 0.026, steel)
+        elif name == "plate-loaded-lateral-raise":
+            for s in (-1, 1):
+                rod((s * 0.44, 0.08, -0.54), (s * 0.44, 0.08, 0.60), 0.028, steel)
+                rod((s * 0.44, 0.08, -0.54), (0, -0.083, -0.54), 0.026, steel)
+                rod((s * 0.40, 0.08, 0.50), (s * 0.48, 0.08, 0.50), 0.052, black)
         else:
             for s in (-1, 1):
                 y0 = -0.34 if preacher_m else -0.78 if seated_chest_row else -0.73 if inclined or reverse else 0.352
@@ -186,6 +199,10 @@ def camera_station():
             focus.z = 0.171 if standing else 0.389
         if smith:
             size = max(size, 2.66)
+        if name == "single-arm-machine-shoulder-press":
+            cam.location = (2.75, -3.55, 1.48)
+            focus = V((0.08, -0.02, 0.24))
+            size = 2.48
         if name == "machine-bicep-curl":
             cam.location = (2.6, -3.7, 1.32)
             focus = V((0, -0.18, 0.14))
@@ -339,6 +356,12 @@ def animate_station(u):
                 turn = pi / 2
                 E_pad = A.lerp(H, 0.52)
                 segment(("arm_pad", s), E_pad - V((0, 0.07, 0)), E_pad + V((0, 0.07, 0)), 0.048, black)
+            elif name == "plate-loaded-lateral-raise":
+                t = 0.22 + 1.30 * u
+                E_lat = A + V((s * 0.298 * sin(t), -0.02, -0.298 * cos(t)))
+                H = E_lat + V((-s * 0.06, -0.27, 0.02))
+                pole = V((s * sin(t), 0.15, -cos(t)))
+                turn = pi / 2
             else:
                 t = 0.194 + 1.334 * u
                 H = A + V((s * 0.483 * sin(t), -0.306, -0.483 * cos(t)))
@@ -376,7 +399,7 @@ def animate_station(u):
             H = A + V((s * radius * sin(t), -radius * cos(t), -0.048))
             turn = pi / 2
         H = A + (H - A).normalized() * min(0.631, (H - A).length)
-        fly_handle = name in ("machine-chest-fly", "machine-reverse-fly", "pec-deck")
+        fly_handle = name in ("machine-chest-fly", "machine-reverse-fly", "pec-deck", "plate-loaded-lateral-raise")
         dip_handle = name in ("seated-dip-machine", "plate-loaded-seated-dip-machine", "plate-loaded-shrug")
         guide = V((0,0,1)) if fly_handle else V((0,1,0)) if dip_handle else None
         axis = hold(s, A, H, pole, B, turn, guide)
@@ -411,6 +434,20 @@ def animate_station(u):
             joint = V((s * 0.33, H.y, H.z))
             segment(("lever", s), link, joint, 0.022)
             segment(("handle", s), H - V((s * 0.055, 0, 0)), joint, 0.019, black)
+            continue
+        elif name == "plate-loaded-lateral-raise":
+            t_lr = 0.22 + 1.30 * u
+            E_lat = A + V((s * 0.298 * sin(t_lr), -0.02, -0.298 * cos(t_lr)))
+            pivot_lr = V((s * 0.44, 0.08, 0.50))
+            pad_c = E_lat + V((s * 0.055 * cos(t_lr), -0.04, 0.055 * sin(t_lr)))
+            segment(("arm_pad", s), pad_c - V((0, 0.075, 0)), pad_c + V((0, 0.075, 0)), 0.048, black)
+            segment(("lever", s), pivot_lr, pad_c, 0.022, steel)
+            segment(("h_arm", s), pad_c, H, 0.018, steel)
+            segment(("handle", s), H - V((0, 0, 0.08)), H + V((0, 0, 0.08)), 0.018, black)
+            horn_p = pivot_lr + V((s * (0.04 + 0.12 * sin(t_lr)), 0.06, -0.34 * cos(t_lr * 0.6)))
+            segment(("horn_bar", s), pivot_lr, horn_p, 0.022, steel)
+            segment(("horn", s), horn_p, horn_p + V((s * 0.14, 0, 0)), 0.020, steel)
+            segment(("disc", s), horn_p + V((s * 0.03, 0, 0)), horn_p + V((s * 0.095, 0, 0)), 0.135, black)
             continue
         else:
             link = (

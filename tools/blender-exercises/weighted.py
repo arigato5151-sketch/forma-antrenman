@@ -259,7 +259,12 @@ def animate_weighted(u):
     if name == "paused-ohp":
         u = min(1, u * 1.36)
 
-    dip = 0.62 * sin(pi * min(1, u * 1.45)) if "push-press" in name else 0
+    if name in ("double-kettlebell-push-press", "dumbbell-push-press", "one-arm-dumbbell-push-press"):
+        dip = 0.95 * sin(pi * min(1.0, u / 0.80))
+    elif "push-press" in name:
+        dip = 0.62 * sin(pi * min(1, u * 1.45))
+    else:
+        dip = 0
     if name == "push-jerk":
         dip = 0.63 * sin(pi * min(1, u * 2.35)) + 0.44 * max(0, min(1, (u - 0.56) / 0.36))
     angle = (
@@ -291,7 +296,15 @@ def animate_weighted(u):
             )
         )
     )
-    B = rx(pitch_w + dip * 0.24)
+    B = rx(
+        pitch_w
+        + dip
+        * (
+            0.16
+            if name in ("double-kettlebell-push-press", "dumbbell-push-press", "one-arm-dumbbell-push-press")
+            else 0.24
+        )
+    )
     if name == "cheat-curl":
         B = rx(0.18 - 0.39 * u)
     pose("body", P, B)
@@ -481,8 +494,30 @@ def lift_path(s, u, B):
             turn = pi * min(1, max(0, (i - 39) / 18)) * min(1, (97 - i) / 10)
         return d, V((s * 0.34, -0.45 if "preacher" in name else 1, -0.8)), turn
     t = max(0, 2 * u - 1) if name == "dumbbell-curl-and-press" else u
-    if "push-press" in name:
+    if name in ("double-kettlebell-push-press", "dumbbell-push-press", "one-arm-dumbbell-push-press"):
+        t = max(0.0, (u - 0.48) / 0.52)
+    elif "push-press" in name:
         t = max(0, (u - 0.30) / 0.70)
+    if name in ("double-kettlebell-overhead-press", "double-kettlebell-push-press", "one-arm-kettlebell-shoulder-press"):
+        d = V(
+            (
+                s * ((0.185 - 0.212) * (1 - t) + 0.015 * t),
+                -0.23 * (1 - t) - 0.04 * t,
+                0.02 * (1 - t) + 0.62 * t,
+            )
+        )
+        pole_kb = V((s * (0.22 + 0.55 * t), -0.35 + 0.60 * t, -1.0))
+        turn_kb = 0.58 * (1 - t) + 0.18 * t
+        return d, pole_kb, turn_kb
+    if name == "one-arm-dumbbell-push-press":
+        d = V(
+            (
+                s * ((0.33 - 0.212) * (1 - t) + 0.015 * t),
+                -0.14 * (1 - t) - 0.05 * t,
+                0.04 * (1 - t) + 0.62 * t,
+            )
+        )
+        return d, V((s * 0.48, 0.20, -1.0)), pi / 2
     arnold = name == "arnold-press"
     x = 0.11 if arnold else 0.438 if kettlebell else 0.43
     y = -0.31 if arnold else -0.17
@@ -503,6 +538,8 @@ def lift_path(s, u, B):
 def bell_orientation(s, u, turn):
     if name == "double-kettlebell-bicep-curl":
         return rx(-0.62 * u)
+    if name in ("double-kettlebell-overhead-press", "double-kettlebell-push-press", "one-arm-kettlebell-shoulder-press"):
+        return rz(s * turn) @ rx(0.62)
     if name == "one-arm-kettlebell-bottoms-up-press":
         return rx(pi)
     if shared and not kettlebell:
@@ -692,7 +729,7 @@ def animate_grip(u):
                 F = Matrix.Rotation(-s * 1.16, 3, direction) @ F
             R = rx(bend + (pi if "reverse" in name else 0))
         else:
-            width = 0.082 if not shared else 0.056
+            width = 0.056 if (shared or name == "db-svend-press") else 0.082
             H = V((s * width, -0.284 - 0.296 * u, 0.455 + 0.064 * u))
             U, F, E = arm_to(A, H, V((s * 0.7, 0.29, -1)), s, B)
             R = rx(pi / 2) if shared else rz(pi / 2)

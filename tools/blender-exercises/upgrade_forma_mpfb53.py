@@ -83,6 +83,8 @@ FLOOR_Z_OVERRIDES = {
     "hip-adduction": -0.540,
     "hip-abduction": -0.540,
     "horizontal-leg-press": -0.540,
+    "single-arm-machine-shoulder-press": -0.540,
+    "plate-loaded-lateral-raise": -0.540,
 }
 
 CLEAN_BICEPS_IDS = {
@@ -120,6 +122,11 @@ LATERAL_TRICEPS_IDS = {
     "machine-triceps-extension",
     "seated-dip-machine",
     "plate-loaded-seated-dip-machine",
+    "banded-overhead-press",
+    "double-kettlebell-overhead-press",
+    "dumbbell-push-press",
+    "one-arm-kettlebell-shoulder-press",
+    "single-arm-machine-shoulder-press",
 }
 
 BRIDGE_GLUTE_IDS = {
@@ -647,31 +654,78 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
             "smith-machine-incline-bench-press",
             "seated-barbell-overhead-press",
             "seated-db-press",
+            "arnold-press",
+            "banded-overhead-press",
+            "double-kettlebell-overhead-press",
+            "double-kettlebell-push-press",
+            "dumbbell-push-press",
+            "one-arm-dumbbell-push-press",
+            "one-arm-kettlebell-shoulder-press",
+            "single-arm-machine-shoulder-press",
+            "plate-loaded-lateral-raise",
+            "cable-front-raise",
+            "straight-bar-cable-front-raise",
         ):
             ax = np.abs(dst_pts[:, 0])
             yy = dst_pts[:, 1]
             zz = dst_pts[:, 2]
-            ant_d = (
-                ((ax - 0.205) / 0.052) ** 2
-                + ((yy + 0.042) / 0.048) ** 2
-                + ((zz - 1.325) / 0.055) ** 2
+            unilat_l = ex_id in (
+                "one-arm-dumbbell-push-press",
+                "one-arm-kettlebell-shoulder-press",
+                "single-arm-machine-shoulder-press",
+                "cable-front-raise",
             )
-            ant_delt = np.clip(
-                0.5 + np.minimum(0.045 * (1.0 - ant_d), np.minimum(ax - 0.162, -0.008 - yy)) / 0.014,
-                0.0,
-                1.0,
-            ).astype(np.float32)
-            np.maximum(pri, ant_delt, out=pri)
-            if ex_id == "seated-db-press":
-                lat_d = (
-                    ((ax - 0.222) / 0.052) ** 2
-                    + ((yy + 0.008) / 0.058) ** 2
-                    + ((zz - 1.330) / 0.062) ** 2
+            side_m = (dst_pts[:, 0] > 0.0).astype(np.float32) if unilat_l else 1.0
+            if ex_id != "plate-loaded-lateral-raise":
+                ant_d = (
+                    ((ax - 0.205) / 0.055) ** 2
+                    + ((yy + 0.042) / 0.050) ** 2
+                    + ((zz - 1.328) / 0.058) ** 2
                 )
-                lat_delt = np.clip(
-                    0.5 + np.minimum(0.045 * (1.0 - lat_d), ax - 0.178) / 0.015, 0.0, 1.0
-                ).astype(np.float32)
-                np.maximum(pri, lat_delt, out=pri)
+                ant_delt = (
+                    np.clip(
+                        0.5 + np.minimum(0.045 * (1.0 - ant_d), np.minimum(ax - 0.162, -0.008 - yy)) / 0.014,
+                        0.0,
+                        1.0,
+                    ).astype(np.float32)
+                    * side_m
+                )
+                np.maximum(pri, ant_delt, out=pri)
+            if ex_id in (
+                "seated-db-press",
+                "arnold-press",
+                "one-arm-kettlebell-shoulder-press",
+                "single-arm-machine-shoulder-press",
+                "plate-loaded-lateral-raise",
+                "straight-bar-cable-front-raise",
+                "cable-front-raise",
+            ):
+                lat_d = (
+                    ((ax - 0.224) / 0.054) ** 2
+                    + ((yy + 0.008) / 0.060) ** 2
+                    + ((zz - 1.332) / 0.064) ** 2
+                )
+                lat_delt = (
+                    np.clip(
+                        0.5 + np.minimum(0.045 * (1.0 - lat_d), ax - 0.178) / 0.015,
+                        0.0,
+                        1.0,
+                    ).astype(np.float32)
+                    * side_m
+                )
+                if ex_id in ("straight-bar-cable-front-raise", "cable-front-raise"):
+                    np.maximum(sec, lat_delt, out=sec)
+                else:
+                    np.maximum(pri, lat_delt, out=pri)
+            if ex_id in ("arnold-press", "banded-overhead-press"):
+                sec = np.where((yy < -0.062) & (zz > 1.15) & (ax < 0.165), 0.0, sec)
+            elif ex_id == "double-kettlebell-overhead-press":
+                sec = np.where((yy < -0.04) & (ax < 0.17) & (zz < 1.30), sec * 0.45, sec)
+            elif ex_id in ("straight-bar-cable-front-raise", "cable-front-raise"):
+                sec = np.where((yy < -0.055) & (zz <= 1.245) & (ax < 0.170), 0.0, sec)
+                sec = np.where((yy < -0.055) & (zz > 1.245) & (ax < 0.170), sec * 0.48, sec)
+            if unilat_l:
+                pri = np.where(dst_pts[:, 0] <= -0.006, 0.0, pri)
         sec = np.clip(sec * (1.0 - pri * 0.85), 0.0, 1.0)
         pri = np.clip(pri, 0.0, 1.0)
 
