@@ -208,7 +208,7 @@ def add_props(name, scene):
             box((x,.614,.462),(.05,.024,.05),rubber)
             box((x,.485,-.144),(.084,.664,.05),rubber)
     if name == 'pilates-roll-over':
-        box((0,.03,-.143),(.708,1.95,.024),rubber)
+        box((0,.16,-.135),(.72,2.05,.024),rubber)
     if name == 'reverse-nordic-curl':
         box((0,.124,-.536),(.64,.59,.052),rubber)
     if name == 'neutral-grip-pull-ups':

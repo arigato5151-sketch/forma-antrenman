@@ -55,6 +55,18 @@ def camera_mat():
         cam.location = (3.4, -1.35, 1.55)
         focus = V((0, -0.04, 0.42))
         scale = 2.48
+    elif name == "jackknife-sit-up":
+        cam.location = (3.4, -1.35, 1.55)
+        focus = V((0, -0.04, 0.42))
+        scale = 2.48
+    elif name == "scissor-kicks":
+        cam.location = (2.8, -1.75, 2.65)
+        focus = V((0, -0.15, 0.28))
+        scale = 2.45
+    elif name == "heel-touches":
+        cam.location = (2.8, -1.60, 2.70)
+        focus = V((0, -0.02, 0.30))
+        scale = 2.38
     cam.rotation_euler = (focus - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.ortho_scale = scale
 
@@ -201,9 +213,9 @@ def animate_core(u):
         "sit-ups": 1.22 * u,
         "bicycle-crunch": 0.31,
         "cross-body-crunch": 0.43 * u,
-        "heel-touches": 0.22,
+        "heel-touches": 0.46,
         "v-ups": 0.80 * u,
-        "jackknife-sit-up": 0.78 * u,
+        "jackknife-sit-up": 0.82 * u,
         "cocoons": 0.54 * u,
         "flutter-kicks": 0.14,
         "scissor-kicks": 0.125,
@@ -211,19 +223,19 @@ def animate_core(u):
     }.get(name, 0)
     twist = 0.48 * wave if bike else (0.59 * u if cross else 0)
     P = V((0, 0, 0.141 + (0.10 * u if reverse else 0)))
-    B = rz(-0.29 * wave if heels else 0) @ rx(-pi / 2 + angle) @ rz(twist)
+    B = rz(-0.48 * wave if heels else 0) @ rx(-pi / 2 + angle) @ rz(twist)
     pose("body", P, B)
     pose("head", P + B @ V((0, 0, 0.64)), B @ rx(0.05 + 0.17 * sm(angle / 0.18)))
     for s in (-1, 1):
         k = str(s)
         lift, bend, spread = 0.80, 1.91, 0
+        if heels:
+            lift, bend = 0.96, 2.22
         if fold:
             lift, bend = (
-                0.055 + (2.17 if tuck else 1.02 if name == "v-ups" else 1.37) * u,
-                (1.96 if tuck else 0.22 if name == "jackknife-sit-up" else 0.03) if name != "v-ups" else -0.05,
+                0.055 + (2.17 if tuck else 1.04 if name == "jackknife-sit-up" else 1.02 if name == "v-ups" else 1.37) * u,
+                (1.96 * u) if tuck else -0.05,
             )
-            if name != "v-ups":
-                bend *= u
         if bike:
             phase = (1 + s * wave) / 2
             lift, bend = 0.22 + 1.98 * phase, 1.73 * phase
@@ -236,9 +248,9 @@ def animate_core(u):
         if name == "flutter-kicks":
             lift, bend = 0.32 + 0.24 * s * wave, 0.045
         if scissors:
-            lift, bend, spread = 0.28 + 0.116 * s, 0.03, 0.33 * wave - 0.15
-        adduct_t = ry(s * 0.125) if name in ("lying-leg-raise", "v-ups") else ry(0)
-        adduct_l = ry(s * 0.09) if name in ("lying-leg-raise", "v-ups") else ry(0)
+            lift, bend, spread = 0.24 + 0.045 * s, -0.03, 0.48 * (1 - u) - 0.24 * u
+        adduct_t = ry(s * 0.125) if name in ("lying-leg-raise", "v-ups", "jackknife-sit-up") else ry(0)
+        adduct_l = ry(s * 0.09) if name in ("lying-leg-raise", "v-ups", "jackknife-sit-up") else ry(0)
         T = rz(s * spread) @ rx(-pi / 2 - lift) @ adduct_t
         L = rz(s * spread) @ rx(-pi / 2 - lift + bend) @ adduct_l
         H = P + V((s * 0.113, 0, 0))
@@ -249,7 +261,7 @@ def animate_core(u):
             "foot" + k,
             K + L @ V((s * 0.029, 0, -0.4)),
             rx(0)
-            if bend == 1.91 and lift == 0.80 and not cross
+            if (bend == 1.91 and lift == 0.80 and not cross) or heels
             else L @ rx(-0.47 * (1 - sm((bend - 0.1) / 0.65))),
         )
         A = P + B @ V((s * 0.212, 0.025, 0.535))
@@ -262,10 +274,11 @@ def animate_core(u):
             reach(s, A, W, pole, palm)
             continue
         elif fold:
-            arc = 0.16 + u * (2.88 if tuck else 2.28 if name == "v-ups" else 2.24)
+            arc = 0.16 + u * (2.88 if tuck else 2.30 if name == "jackknife-sit-up" else 2.28 if name == "v-ups" else 2.24)
             W = A + V((0, 0.56 * cos(arc), 0.56 * sin(arc)))
             pole = V((s, 0, 0))
         elif heels:
-            W = P + B @ V((s * 0.267, 0.043, -0.02))
+            reach_s = 0.5 * (1 + s * wave)
+            W = V((s * 0.22, -0.21 * reach_s + 0.04 * (1 - reach_s), 0.17 + 0.02 * (1 - reach_s)))
         reach(s, A, W, pole)
 

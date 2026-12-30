@@ -88,6 +88,10 @@ FLOOR_Z_OVERRIDES = {
     "straight-bar-dips": -1.16,
     "pike-push-ups": 0.0,
     "one-arm-kettlebell-floor-glute-bridge-press": -0.105,
+    "hanging-pike": -1.25,
+    "balance-dome-crunch": -0.550,
+    "reverse-nordic-curl": -0.562,
+    "pilates-roll-over": -0.147,
 }
 
 CLEAN_BICEPS_IDS = {
@@ -151,6 +155,7 @@ BRIDGE_GLUTE_IDS = {
     "high-foot-leg-press",
     "plate-loaded-glute-drive",
     "one-arm-kettlebell-floor-glute-bridge-press",
+    "reverse-tabletop-hip-pulses",
 }
 
 
@@ -508,6 +513,31 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
                 np.maximum(pri, pec, out=pri)
                 # Dinlenen sağ kol/omuzdaki (x < -0.01, zz > 1.00) yanlış turuncu sızıntıyı temizle; bilateral hamstring (zz <= 0.90) kalsın
                 sec = np.where((dst_pts[:, 0] < -0.01) & (zz > 1.00), 0.0, sec)
+            if ex_id == "reverse-tabletop-hip-pulses":
+                gmax_lat_z = np.minimum(zz - 0.745, 0.960 - zz)
+                gmax_lat_y = yy + 0.048
+                gmax_lat_x = np.minimum(ax - 0.040, 0.220 - ax)
+                gmax_lat = np.clip(
+                    0.5 + np.minimum(np.minimum(gmax_lat_z, gmax_lat_y), gmax_lat_x) / 0.018, 0.0, 1.0
+                ).astype(np.float32)
+                np.maximum(pri, gmax_lat, out=pri)
+                for side_sign, suffix in ((1.0, "_l"), (-1.0, "_r")):
+                    b = dst_rig.data.bones.get(f"thigh{suffix}")
+                    if b is None:
+                        continue
+                    H = np.array(b.head_local[:], dtype=np.float32)
+                    T = np.array(b.tail_local[:], dtype=np.float32)
+                    axis = T - H
+                    length = float(np.linalg.norm(axis))
+                    if length < 1e-4:
+                        continue
+                    u_b = axis / length
+                    rel = dst_pts - H
+                    t_b = (rel @ u_b) / length
+                    r_vec = rel - np.outer(t_b * length, u_b)
+                    r = np.linalg.norm(r_vec, axis=1)
+                    ham = np.where((t_b >= 0.16) & (t_b <= 0.86) & (r < 0.118) & (r_vec[:, 1] > -0.010), 1.0, 0.0).astype(np.float32)
+                    np.maximum(sec, ham, out=sec)
         elif ex_id == "seated-calf-raise":
             ax = np.abs(dst_pts[:, 0])
             yy = dst_pts[:, 1]
@@ -792,6 +822,62 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
                 0.5 + np.minimum(np.minimum(hf_z, hf_x), hf_y) / 0.016, 0.0, 1.0
             ).astype(np.float32)
             np.maximum(sec, hf, out=sec)
+        elif ex_id in ("ball-leg-curl", "trx-hamstring-curl"):
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            for side_sign, suffix in ((1.0, "_l"), (-1.0, "_r")):
+                b = dst_rig.data.bones.get(f"thigh{suffix}")
+                if b is not None:
+                    H = np.array(b.head_local[:], dtype=np.float32)
+                    T = np.array(b.tail_local[:], dtype=np.float32)
+                    axis = T - H
+                    length = float(np.linalg.norm(axis))
+                    if length >= 1e-4:
+                        u_b = axis / length
+                        rel = dst_pts - H
+                        t_b = (rel @ u_b) / length
+                        r_vec = rel - np.outer(t_b * length, u_b)
+                        r = np.linalg.norm(r_vec, axis=1)
+                        ham = np.where((t_b >= 0.14) & (t_b <= 0.88) & (r < 0.120) & (r_vec[:, 1] > -0.022), 1.0, 0.0).astype(np.float32)
+                        np.maximum(pri, ham, out=pri)
+                bc = dst_rig.data.bones.get(f"calf{suffix}")
+                if bc is not None:
+                    H = np.array(bc.head_local[:], dtype=np.float32)
+                    T = np.array(bc.tail_local[:], dtype=np.float32)
+                    axis = T - H
+                    length = float(np.linalg.norm(axis))
+                    if length >= 1e-4:
+                        u_b = axis / length
+                        rel = dst_pts - H
+                        t_b = (rel @ u_b) / length
+                        r_vec = rel - np.outer(t_b * length, u_b)
+                        r = np.linalg.norm(r_vec, axis=1)
+                        gastroc = np.where((t_b >= 0.08) & (t_b <= 0.52) & (r < 0.085) & (r_vec[:, 1] > -0.005), 1.0, 0.0).astype(np.float32)
+                        np.maximum(sec, gastroc, out=sec)
+            gmax_z = np.minimum(zz - 0.762, 0.952 - zz)
+            gmax_y = yy + 0.030
+            gmax_x = np.minimum(ax - 0.020, 0.215 - ax)
+            gmax = np.clip(0.5 + np.minimum(np.minimum(gmax_z, gmax_y), gmax_x) / 0.018, 0.0, 1.0).astype(np.float32)
+            np.maximum(sec, gmax, out=sec)
+        elif ex_id == "stability-ball-knee-tuck":
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            abs_z = np.minimum(zz - 0.960, 1.210 - zz)
+            abs_x = np.minimum(ax - 0.004, 0.125 - ax)
+            abs_y = -0.042 - yy
+            abs_m = np.clip(0.5 + np.minimum(np.minimum(abs_z, abs_x), abs_y) / 0.016, 0.0, 1.0).astype(np.float32)
+            np.maximum(pri, abs_m, out=pri)
+        elif ex_id == "pilates-saw":
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            obl_z = np.minimum(zz - 0.990, 1.180 - zz)
+            obl_x = np.minimum(ax - 0.090, 0.175 - ax)
+            obl_y = np.minimum(yy + 0.050, 0.060 - yy)
+            obl_m = np.clip(0.5 + np.minimum(np.minimum(obl_z, obl_x), obl_y) / 0.016, 0.0, 1.0).astype(np.float32)
+            np.maximum(pri, obl_m, out=pri)
         sec = np.clip(sec * (1.0 - pri * 0.85), 0.0, 1.0)
         pri = np.clip(pri, 0.0, 1.0)
 
@@ -1155,8 +1241,14 @@ def setup_studio(scene, cam, target_obj, exercise_id=""):
     add_area("KeyLight", target - cam_fwd * 2.8 + cam_right * 2.5 + cam_up * 2.4, 285.0, 1.35, (1.0, 0.99, 0.97))
     add_area("FillLight", target - cam_fwd * 2.6 - cam_right * 2.6 + cam_up * 1.4, 68.0, 3.0, (0.86, 0.91, 1.0))
     add_area("RimLight", target + cam_fwd * 2.3 - cam_right * 0.7 + cam_up * 2.3, 260.0, 1.3, (0.98, 0.99, 1.0))
-    if exercise_id in BRIDGE_GLUTE_IDS:
+    if exercise_id == "reverse-tabletop-hip-pulses":
+        add_area("BounceLight", Vector((2.2, -0.6, -0.45)), 165.0, 2.2, (1.0, 0.96, 0.94))
+    elif exercise_id in BRIDGE_GLUTE_IDS:
         add_area("BounceLight", Vector((2.2, 0.6, -0.45)), 95.0, 2.2, (1.0, 0.96, 0.94))
+    elif exercise_id in ("ball-leg-curl", "trx-hamstring-curl"):
+        add_area("BounceLight", Vector((2.0, -0.8, -0.45)), 180.0, 2.4, (1.0, 0.97, 0.95))
+    elif exercise_id == "stability-ball-knee-tuck":
+        add_area("BounceLight", Vector((1.8, -1.2, -0.15)), 180.0, 2.2, (1.0, 0.97, 0.95))
     elif exercise_id == "rings-inverted-row":
         add_area("BounceLight", Vector((1.6, 1.4, -0.10)), 110.0, 2.2, (1.0, 0.96, 0.94))
     elif exercise_id in (

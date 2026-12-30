@@ -742,7 +742,7 @@ def special(u):
         elif chair_move:
             limbs(s, P, rx(-pi / 2), rx(0), rx(0))
         else:
-            limbs(s, P, rx(angle), rx(pi / 2), rx(pi / 2))
+            limbs(s, P, rx(angle), rx(pi / 2), rx(pi) if name == "reverse-nordic-curl" else rx(pi / 2))
         A = P + B @ V((s * 0.212, 0.025, 0.535))
         H = P + B @ V((-s * 0.071, -0.226, 0.451))
         if stretch:

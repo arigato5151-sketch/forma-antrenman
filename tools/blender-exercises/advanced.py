@@ -350,6 +350,9 @@ def other_camera():
         )
         cam.location = (3.95, 1.75, 2.38) if up else (4, -1.74, -1.22)
         if name in ("ball-pike", "stability-ball-knee-tuck", "stability-ball-push-up", "bear-crawl"):
+            if name == "stability-ball-knee-tuck":
+                cam.location = (3.2, -2.55, 0.22)
+                return V((0, -0.05, 0.34)), 2.30
             cam.location = (4.3, -1.15, .88)
             return V((0,.05,.47)), 2.23 if name != "bear-crawl" else 1.86
         if name.startswith("downward") or name == "pike-push-ups":
@@ -497,19 +500,36 @@ def floor_motion(u):
         # The shins drive the ball. Solve the trunk back from the planted palms.
         from math import acos, hypot
         tuck = name == "stability-ball-knee-tuck"
-        T = rx(1.50 - 1.76*u) if tuck else rx(1.50 - .52*u if not push else 1.50 + .245*u)
-        lower = rx(pi/2) if tuck else T
-        ankle = T @ V((0,0,-.45)) + lower @ V((0,0,-.40))
-        # Calibrated to the shin mesh, including its offset from the sagittal plane.
-        support_z = .489 if tuck else .479 + .044*u if push else .477 - .011*u
-        P.z = support_z - ankle.z
-        shoulder_z = .595 - (.325*u if push else 0)
-        angle = acos((shoulder_z-P.z)/hypot(.535,.025))
-        B = rx(angle + atan2(.025,.535))
-        wy = -.53
-        P.y = wy + hypot(.535,.025)*sin(angle)
-        ball_y = P.y + ankle.y - .12
-        prop("ball", V((0,ball_y,.284)), .284)
+        if tuck:
+            # Kalçayı plank hizasında sabit tut (pike yok!), dizler göğse çekilirken kaval/ayak üstleri topta yuvarlanır.
+            P.z = 0.58 + 0.03 * u
+            t_ang = 1.50 - 1.65 * u
+            T = rx(t_ang)
+            knee_z = P.z - 0.45 * cos(t_ang)
+            target_ank_z = 0.505 - 0.015 * u
+            cos_s = max(-0.98, min(0.98, (knee_z - target_ank_z) / 0.40))
+            lower = rx(acos(cos_s))
+            ankle = T @ V((0, 0, -0.45)) + lower @ V((0, 0, -0.40))
+            shoulder_z = 0.585
+            angle = acos(max(-1, min(1, (shoulder_z - P.z) / hypot(0.535, 0.025))))
+            B = rx(angle + atan2(0.025, 0.535))
+            wy = -0.53
+            P.y = wy + hypot(0.535, 0.025) * sin(angle)
+            ball_y = P.y + ankle.y - 0.08 * (1 - u) + 0.05 * u
+            prop("ball", V((0, ball_y, 0.24)), 0.24)
+        else:
+            T = rx(1.50 - .52*u if not push else 1.50 + .245*u)
+            lower = T
+            ankle = T @ V((0,0,-.45)) + lower @ V((0,0,-.40))
+            support_z = .479 + .044*u if push else .477 - .011*u
+            P.z = support_z - ankle.z
+            shoulder_z = .595 - (.325*u if push else 0)
+            angle = acos((shoulder_z-P.z)/hypot(.535,.025))
+            B = rx(angle + atan2(.025,.535))
+            wy = -.53
+            P.y = wy + hypot(.535,.025)*sin(angle)
+            ball_y = P.y + ankle.y - .12
+            prop("ball", V((0,ball_y,.284)), .284)
     if crawl:
         P.z = .566
         P.y += .09 - .18*u
@@ -785,11 +805,17 @@ def back_camera():
         cam.location = (3.3, 1.75, 1.05)
         return V((0, 0.05, 0.22)), 2.22
     if name == "reverse-tabletop-hip-pulses":
-        cam.location = (4, -1.4, 0.89)
-        return V((0, -0.07, 0.22)), 2.17
+        cam.location = (4.0, -1.45, 0.48)
+        return V((0, -0.05, 0.20)), 2.15
     if name in ("ball-leg-curl","trx-hamstring-curl"):
-        cam.location = (4,-1.28,.85)
-        return V((0,0,.14)),2.36
+        cam.location = (4.0, -1.28, 0.55)
+        return V((0, 0, 0.14)), 2.32
+    if name == "balance-dome-crunch":
+        cam.location = (3.6, -1.75, 1.35)
+        return V((0, -0.04, -0.08)), 2.38
+    if name == "pilates-roll-over":
+        cam.location = (3.6, -1.60, 1.55)
+        return V((0, 0.15, 0.30)), 2.85
     if name in bridge_set:
         cam.location = (
             (4, 1.26, -1.83) if "gluteus_maximus" in targets else (3, -1.68, -2.29)
@@ -799,6 +825,9 @@ def back_camera():
         return V((0, 0.02, 0.24)), 2.28
     if name in ("pilates-saw", "pilates-spine-stretch-forward", "back-extension"):
         cam.location = (3.11, 2.45, 2.54)
+    if name == "pilates-saw":
+        cam.location = (2.5, 3.2, 2.05)
+        return V((0, -0.18, 0.24)), 2.48
     if name == "supine-windshield-wipers":
         cam.location = (1.1, -4.5, 2.32)
     if name == "pilates-kneeling-side-kick":
@@ -848,6 +877,8 @@ def back_motion(u):
         thigh = shin = 0.778
     if name == "balance-dome-crunch":
         pitch = -1.765 + 0.542 * u
+        thigh = -1.391
+        shin = -0.042
         prop("bosu", (0, 0.204, -0.327), 0.222)
     if name == "bench-leg-pull-in":
         pitch = -1.214 + 0.67 * u
@@ -864,9 +895,9 @@ def back_motion(u):
         P = V((0, 0.541, 0)) - rx(pitch) @ V((0, 0, 0.541))
         thigh = shin = pitch
     if name == "pilates-roll-over":
-        pitch = -pi / 2 - 1.299 * u
-        P = V((0, 0.43, 0)) - rx(pitch) @ V((0, 0, 0.43))
-        thigh = shin = -1.99 - 2.57 * u
+        pitch = -pi / 2 - 1.05 * u
+        P = V((0, 0.54, 0.02)) - rx(pitch) @ V((0, 0, 0.54))
+        thigh = shin = -1.85 - 2.86 * u
     if "windshield" in name:
         thigh = shin = -pi
     if name == "weighted-wall-crunch":
@@ -876,11 +907,16 @@ def back_motion(u):
     if name == "plate-pullover":
         thigh = -pi / 2
         shin = 0
-    B = rx(pitch) @ rz(turn)
-    pose_torso(P, B, B @ rx(0.123 * u))
+    B = rz(0.68 * u) @ rx(0.68 * u) if name == "pilates-saw" else rx(pitch) @ rz(turn)
+    pose_torso(P, B, rx(-pi / 2 + 0.10 * u) if name == "pilates-roll-over" else B @ rx(0.123 * u))
+    if name == "pilates-roll-over":
+        pose("head", V((0, 0.64, 0.03)), rx(-pi / 2 + 0.10 * u))
     for s in (-1, 1):
         A = P + B @ V((s * 0.212, 0.025, 0.535))
         T, L = rx(thigh), rx(shin)
+        if name == "pilates-roll-over":
+            T = T @ ry(s * 0.10)
+            L = L @ ry(s * 0.08)
         if name == "90-90-switch":
             mid = 1 - abs(w)
             yaw_t = s * 0.45 + w * 0.85
@@ -928,6 +964,11 @@ def back_motion(u):
             H = V((s * 0.182, 0.879, -0.046))
         if name == "pilates-roll-over":
             H = A + V((s * 0.075, -0.559, -A.z))
+        if name == "pilates-saw":
+            if s < 0:
+                H = (A + V((-0.555, 0, 0))).lerp(V((0.52, -0.74, 0.14)), u)
+            else:
+                H = (A + V((0.555, 0, 0))).lerp(A + V((0.50, 0.24, 0.02)), u)
         if name == "plate-pullover":
             C = V((0, 0.545 + 0.568 * sin(1.536 * u), 0.562 * cos(1.536 * u)))
             H = C + V((s * 0.132, 0, 0))
@@ -939,6 +980,8 @@ def back_motion(u):
         pole_b = (
             B @ V((s * 0.65, -0.85, -0.35))
             if name == "back-extension"
+            else V((0, 0.9, -0.25))
+            if name == "pilates-saw"
             else B @ V((s * 0.94, 0.17, -0.448))
         )
         grip_load(s, A, H, B, pole_b)
@@ -1064,6 +1107,10 @@ def bridge_floor(u):
     if name == "pilates-leg-pull-back":
         P = V((0, 0, 0.34))
         B = rx(-1.18)
+    elif name == "reverse-tabletop-hip-pulses":
+        lift = 0.10 + 0.20 * u
+        P = V((0, 0, lift))
+        B = rx(-1.26 - 0.30 * u)
     elif "pilates" in name or "tabletop" in name:
         B = rx(-1.124 - 0.314 * u)
     pose_torso(P, B)

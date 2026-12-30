@@ -102,7 +102,7 @@ def camera_tension():
     if name != "commando-pull-up" and not core_hang:
         cam.location = (0.9, 4, 0.82)
     if name in ("toes-to-bar", "hanging-pike"):
-        cam.location = (2.45, -4, -.58) if name == "toes-to-bar" else (4, -1.63, -0.36)
+        cam.location = (2.45, -4, -.58) if name == "toes-to-bar" else (4.35, -0.95, 0.55)
     if name == "close-grip-pull-ups":
         cam.location = (3.4, 3, 1.12)
     if name == "commando-pull-up":
@@ -113,13 +113,13 @@ def camera_tension():
         cam.location = (3.2, 3.2, 1.15)
     cam.rotation_euler = (
         (
-            V((0, -0.14 if core_hang else 0, 0.112 if core_hang else 0.237))
+            V((0, -0.05 if name == "hanging-pike" else (-0.14 if core_hang else 0), 0.18 if name == "hanging-pike" else (0.112 if core_hang else 0.237)))
             - cam.location
         )
         .to_track_quat("-Z", "Y")
         .to_euler()
     )
-    cam.data.ortho_scale = 2.48 if core_hang else 2.82
+    cam.data.ortho_scale = 2.75 if name == "hanging-pike" else (2.48 if core_hang else 2.82)
 
 
 def animate_tension(u):
@@ -169,18 +169,18 @@ def animate_tension(u):
     B = rx(-0.117 * u if not (core_hang or behind or comm) else 0)
     if core_hang:
         P.y = (
-            0.054 + (0.362 if name == "toes-to-bar" else 0.326) * u
+            0.054 + (0.362 if name == "toes-to-bar" else 0.30) * u
             if name in ("toes-to-bar", "hanging-pike")
             else 0.061 + 0.082 * u
         )
         P.z = 0.034 + (
             0.2905 * u
             if name == "toes-to-bar"
-            else 0.15 * u
+            else 0.16 * u
             if name == "hanging-pike"
             else 0
         )
-        B = rx(0.30 * u if name in ("toes-to-bar", "hanging-pike") else 0.13 * u)
+        B = rx(0.28 * u if name == "hanging-pike" else (0.30 * u if name == "toes-to-bar" else 0.13 * u))
     if not (comm or core_hang or archer):
         if name in ("weighted-pull-up", "pull-up", "band-assisted-pull-ups", "pause-pull-up", "negative-pull-ups", "scapular-pull-ups"):
             width = .392
@@ -207,7 +207,7 @@ def animate_tension(u):
             if knee
             else 2.43
             if name == "toes-to-bar"
-            else 2.13
+            else 2.18
             if name == "hanging-pike"
             else 1.55
         )
@@ -216,6 +216,9 @@ def animate_tension(u):
         if name == "toes-to-bar":
             T = rz(s * 0.042 * u) @ T
             L = rz(s * 0.042 * u) @ L
+        if name == "hanging-pike":
+            T = T @ ry(s * 0.09)
+            L = L @ ry(s * 0.07)
         ankle = limbs(s, P, T, L, L @ rx(-0.5))
         H = V((0, -0.103 + s * 0.088, 1.115)) if comm else V((s * width, 0, 1.115))
         if name == "band-assisted-pull-ups":
