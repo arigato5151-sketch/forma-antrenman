@@ -49,8 +49,6 @@ VIEW_YAW = {
     "upright-row": -107,
     "ez-bar-upright-row": -107,
     "lateral-leg-swing": -93,
-    "dumbbell-side-bend": 86,
-    "standing-side-bend-flow": 78,
 }
 
 # Ayak/diz zemine gömülen veya boşlukta asılı kalan 9 sahne için ölçülmüş Plane Z hizalamaları
@@ -92,6 +90,7 @@ FLOOR_Z_OVERRIDES = {
     "balance-dome-crunch": -0.550,
     "reverse-nordic-curl": -0.562,
     "pilates-roll-over": -0.147,
+    "nordic-hamstring-curl": -0.605,
 }
 
 CLEAN_BICEPS_IDS = {
@@ -878,6 +877,158 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
             obl_y = np.minimum(yy + 0.050, 0.060 - yy)
             obl_m = np.clip(0.5 + np.minimum(np.minimum(obl_z, obl_x), obl_y) / 0.016, 0.0, 1.0).astype(np.float32)
             np.maximum(pri, obl_m, out=pri)
+        elif ex_id == "banded-standing-hip-adduction":
+            b = dst_rig.data.bones.get("thigh_l")
+            if b is not None:
+                H = np.array(b.head_local[:], dtype=np.float32)
+                T = np.array(b.tail_local[:], dtype=np.float32)
+                axis = T - H
+                length = float(np.linalg.norm(axis))
+                if length >= 1e-4:
+                    u_b = axis / length
+                    rel = dst_pts - H
+                    t_b = (rel @ u_b) / length
+                    r_vec = rel - np.outer(t_b * length, u_b)
+                    r = np.linalg.norm(r_vec, axis=1)
+                    add_m = np.where(
+                        (dst_pts[:, 0] > 0.0) & (t_b >= 0.16) & (t_b <= 0.84) & (r < 0.118) & (r_vec[:, 0] < 0.020) & (r_vec[:, 1] < 0.045),
+                        1.0,
+                        0.0,
+                    ).astype(np.float32)
+                    np.maximum(pri, add_m, out=pri)
+        elif ex_id == "banded-standing-curl":
+            b = dst_rig.data.bones.get("thigh_l")
+            if b is not None:
+                H = np.array(b.head_local[:], dtype=np.float32)
+                T = np.array(b.tail_local[:], dtype=np.float32)
+                axis = T - H
+                length = float(np.linalg.norm(axis))
+                if length >= 1e-4:
+                    u_b = axis / length
+                    rel = dst_pts - H
+                    t_b = (rel @ u_b) / length
+                    r_vec = rel - np.outer(t_b * length, u_b)
+                    r = np.linalg.norm(r_vec, axis=1)
+                    ham = np.where(
+                        (dst_pts[:, 0] > 0.0) & (t_b >= 0.16) & (t_b <= 0.86) & (r < 0.118) & (r_vec[:, 1] > -0.015),
+                        1.0,
+                        0.0,
+                    ).astype(np.float32)
+                    np.maximum(pri, ham, out=pri)
+            bc = dst_rig.data.bones.get("calf_l")
+            if bc is not None:
+                H = np.array(bc.head_local[:], dtype=np.float32)
+                T = np.array(bc.tail_local[:], dtype=np.float32)
+                axis = T - H
+                length = float(np.linalg.norm(axis))
+                if length >= 1e-4:
+                    u_b = axis / length
+                    rel = dst_pts - H
+                    t_b = (rel @ u_b) / length
+                    r_vec = rel - np.outer(t_b * length, u_b)
+                    r = np.linalg.norm(r_vec, axis=1)
+                    gastroc = np.where(
+                        (dst_pts[:, 0] > 0.0) & (t_b >= 0.08) & (t_b <= 0.52) & (r < 0.088) & (r_vec[:, 1] > 0.0),
+                        1.0,
+                        0.0,
+                    ).astype(np.float32)
+                    np.maximum(sec, gastroc, out=sec)
+        elif ex_id == "standing-hip-abduction":
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            left_m = (dst_pts[:, 0] > 0.0).astype(np.float32)
+            gmed_z = np.minimum(zz - 0.855, 1.005 - zz)
+            gmed_y = np.minimum(yy + 0.085, 0.085 - yy)
+            gmed_x = ax - 0.092
+            gmed = np.clip(0.5 + np.minimum(np.minimum(gmed_z, gmed_y), gmed_x) / 0.016, 0.0, 1.0).astype(np.float32) * left_m
+            np.maximum(pri, gmed, out=pri)
+            b = dst_rig.data.bones.get("thigh_l")
+            if b is not None:
+                H = np.array(b.head_local[:], dtype=np.float32)
+                T = np.array(b.tail_local[:], dtype=np.float32)
+                axis = T - H
+                length = float(np.linalg.norm(axis))
+                if length >= 1e-4:
+                    u_b = axis / length
+                    rel = dst_pts - H
+                    t_b = (rel @ u_b) / length
+                    r_vec = rel - np.outer(t_b * length, u_b)
+                    r = np.linalg.norm(r_vec, axis=1)
+                    abd = np.where(
+                        (dst_pts[:, 0] > 0.0) & (t_b >= 0.06) & (t_b <= 0.72) & (r < 0.118) & (r_vec[:, 0] > 0.012) & (r_vec[:, 1] < 0.040),
+                        1.0,
+                        0.0,
+                    ).astype(np.float32)
+                    np.maximum(pri, abd, out=pri)
+            gmax_z = np.minimum(zz - 0.762, 0.952 - zz)
+            gmax_y = yy + 0.015
+            gmax_x = np.minimum(ax - 0.012, 0.215 - ax)
+            gmax = np.clip(0.5 + np.minimum(np.minimum(gmax_z, gmax_y), gmax_x) / 0.018, 0.0, 1.0).astype(np.float32) * left_m
+            np.maximum(sec, gmax, out=sec)
+        elif ex_id == "lateral-leg-swing":
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            left_m = (dst_pts[:, 0] > 0.0).astype(np.float32)
+            b = dst_rig.data.bones.get("thigh_l")
+            if b is not None:
+                H = np.array(b.head_local[:], dtype=np.float32)
+                T = np.array(b.tail_local[:], dtype=np.float32)
+                axis = T - H
+                length = float(np.linalg.norm(axis))
+                if length >= 1e-4:
+                    u_b = axis / length
+                    rel = dst_pts - H
+                    t_b = (rel @ u_b) / length
+                    r_vec = rel - np.outer(t_b * length, u_b)
+                    r = np.linalg.norm(r_vec, axis=1)
+                    add_m = np.where(
+                        (dst_pts[:, 0] > 0.0) & (t_b >= 0.14) & (t_b <= 0.84) & (r < 0.118) & (r_vec[:, 0] < 0.018) & (r_vec[:, 1] < 0.045),
+                        1.0,
+                        0.0,
+                    ).astype(np.float32)
+                    abd_m = np.where(
+                        (dst_pts[:, 0] > 0.0) & (t_b >= 0.08) & (t_b <= 0.76) & (r < 0.118) & (r_vec[:, 0] > 0.015) & (r_vec[:, 1] < 0.045),
+                        1.0,
+                        0.0,
+                    ).astype(np.float32)
+                    np.maximum(pri, np.maximum(add_m, abd_m), out=pri)
+            gmed_z = np.minimum(zz - 0.860, 1.000 - zz)
+            gmed_y = np.minimum(yy + 0.080, 0.080 - yy)
+            gmed_x = ax - 0.092
+            gmed = np.clip(0.5 + np.minimum(np.minimum(gmed_z, gmed_y), gmed_x) / 0.016, 0.0, 1.0).astype(np.float32) * left_m
+            np.maximum(sec, gmed, out=sec)
+        elif ex_id in ("dumbbell-side-bend", "standing-side-bend-flow"):
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            obl_z = np.minimum(zz - 0.985, 1.205 - zz)
+            obl_x = np.minimum(ax - 0.082, 0.178 - ax)
+            obl_y = np.minimum(yy + 0.085, 0.065 - yy)
+            obl_m = np.clip(0.5 + np.minimum(np.minimum(obl_z, obl_x), obl_y) / 0.016, 0.0, 1.0).astype(np.float32)
+            np.maximum(pri, obl_m, out=pri)
+        elif ex_id == "cossack-squat":
+            zz = dst_pts[:, 2]
+            pri = np.where((dst_pts[:, 0] < -0.01) & (zz < 0.80), 0.0, pri)
+            br = dst_rig.data.bones.get("thigh_r")
+            if br is not None:
+                H = np.array(br.head_local[:], dtype=np.float32)
+                T = np.array(br.tail_local[:], dtype=np.float32)
+                axis = T - H
+                length = float(np.linalg.norm(axis))
+                if length >= 1e-4:
+                    u_b = axis / length
+                    rel = dst_pts - H
+                    t_b = (rel @ u_b) / length
+                    r_vec = rel - np.outer(t_b * length, u_b)
+                    r = np.linalg.norm(r_vec, axis=1)
+                    add_r = np.where(
+                        (dst_pts[:, 0] < -0.01) & (t_b >= 0.14) & (t_b <= 0.84) & (r < 0.118) & (r_vec[:, 0] > -0.020) & (r_vec[:, 1] < 0.045),
+                        1.0,
+                        0.0,
+                    ).astype(np.float32)
+                    np.maximum(sec, add_r, out=sec)
         sec = np.clip(sec * (1.0 - pri * 0.85), 0.0, 1.0)
         pri = np.clip(pri, 0.0, 1.0)
 

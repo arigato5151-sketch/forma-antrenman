@@ -112,6 +112,15 @@ def setup_training():
                 pad((post,y,-.94), (.08,.37,.04))
         if name == "jefferson-curl":
             pad((0, 0, -1.024), (0.65, 0.41, 0.15))
+        if name == "banded-standing-hip-adduction":
+            rod((1.071, 0, -0.95), (1.071, 0, 0.35), 0.028, steel)
+            pad((1.071, 0, -0.95), (0.30, 0.30, 0.04))
+        if name == "cable-kickback":
+            rod((0.26, -0.92, -0.95), (0.26, -0.92, 1.05), 0.032, steel)
+            pad((0.26, -0.92, -0.95), (0.36, 0.36, 0.04))
+            rod((0.20, -0.88, -0.83), (0.32, -0.88, -0.83), 0.055, black)
+            rod((-0.26, -0.62, 0.38), (0.30, -0.62, 0.38), 0.022, steel)
+            rod((0.26, -0.92, 0.38), (0.26, -0.62, 0.38), 0.024, steel)
     elif squat_series:
         setup_squats()
     else:
@@ -124,8 +133,12 @@ def camera_training():
     cam.location = (3.88, 2.613 if rear_view else -2.47, 1.35)
     if name in ("banded-terminal-knee-extension", "banded-standing-hip-adduction"):
         cam.location = (2.12, -4, 1.72)
+    if name == "banded-standing-curl":
+        cam.location = (3.4, 2.75, 1.05)
+    if name == "banded-sumo-walk":
+        cam.location = (2.8, 3.6, 1.25)
     if sidebend:
-        cam.location = (1.66, -4.28, 0.84)
+        cam.location = (0.85, -4.35, 0.85) if name == "standing-side-bend-flow" else (1.35, -4.25, 0.82)
     if lat_squat:
         cam.location = (2.52, -4.1, 1.62)
     if hack:
@@ -138,7 +151,7 @@ def camera_training():
         cam.location = (3.3, -3.5, 1.35)
     if name == "walking-lunge":
         cam.location = (3.8, -2.2, 1.30)
-    focus = V((0, -0.158 if rdl or step or through else 0, 0.182 if step else -0.047))
+    focus = V((0, 0.08 if name == "banded-standing-curl" else (-0.158 if rdl or step or through else 0), -0.18 if name == "banded-standing-curl" else (0.182 if step else -0.047)))
     cam.rotation_euler = (focus - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.ortho_scale = 2.63 if step or "press" in name else 2.38
 
@@ -188,7 +201,7 @@ def animate_training(u):
     angle = (
         (0.57 if through else 0.398 if kickstand else 0.225) * u
         if rdl or through
-        else (0.59 if "sumo" in name else 0.33)
+        else (0.68 if "sumo" in name else 0.33)
         if bandwalk
         else 0.258 * (1 - u)
         if "terminal" in name
@@ -200,13 +213,13 @@ def animate_training(u):
     P = V(
         (
             0.126 * u if bandwalk else 0,
-            0.08 * u if name == "jefferson-curl" else (0.45 * sin(angle) - 0.4 * sin(shin)),
-            0.45 * cos(angle) + 0.4 * cos(shin) - 0.85,
+            0.08 * u if name == "jefferson-curl" else (0.14 * (1 - u) if "terminal" in name else (0.45 * sin(angle) - 0.4 * sin(shin))),
+            -0.035 * (1 - u) if "terminal" in name else (0.45 * cos(angle) * (0.955 if bandwalk and "sumo" in name else 1.0) + 0.4 * cos(shin) - 0.85),
         )
     )
     B = rx(pitch)
     if sidebend:
-        B = Matrix.Rotation(0.56 * (2 * u - 1 if equipment == "body" else u), 3, "Y")
+        B = Matrix.Rotation((0.55 * (2 * u - 1)) if name == "standing-side-bend-flow" else (0.58 * u), 3, "Y")
     pose_torso(
         P,
         B,
@@ -223,13 +236,18 @@ def animate_training(u):
                 T = L = rx(0.114 + 1.238 * u)
                 R = L @ rx(-0.352)
         if bandwalk:
-            T = (
-                Matrix.Rotation(
-                    -s * (0.095 + (0.276 * u if s > 0 else 0.085 * u)), 3, "Y"
+            if "sumo" in name:
+                T = Matrix.Rotation(-s * (0.28 + (0.24 * u if s > 0 else 0.06 * u)), 3, "Y") @ rz(s * 0.52) @ T
+                L = Matrix.Rotation(-s * 0.14, 3, "Y") @ rz(s * 0.52) @ L
+                R = rz(s * 0.58)
+            else:
+                T = (
+                    Matrix.Rotation(
+                        -s * (0.095 + (0.276 * u if s > 0 else 0.085 * u)), 3, "Y"
+                    )
+                    @ T
                 )
-                @ T
-            )
-            L = Matrix.Rotation(-s * 0.151, 3, "Y") @ L
+                L = Matrix.Rotation(-s * 0.151, 3, "Y") @ L
         elif s > 0:
             if (
                 "abduction" in name
@@ -237,13 +255,15 @@ def animate_training(u):
                 or "adduction" in name
             ):
                 spread = (
-                    0.753 * (1 - u)
+                    0.62 - 0.86 * u
                     if "adduction" in name
                     else -0.154 + 1.217 * u
                     if "swing" in name
                     else (0.738 if equipment == "loop_band" else 0.937) * u
                 )
                 T = L = R = Matrix.Rotation(-spread, 3, "Y")
+                if "adduction" in name:
+                    T = L = R = rx(-0.15 * u) @ T
                 if name == "lateral-leg-swing":
                     T = L = R = rx(-.32*(1-u)**3) @ T
             if "standing-curl" in name:
@@ -255,12 +275,23 @@ def animate_training(u):
                 T = L = R = rx(0.732 - 2.115 * u)
         if kickstand and s < 0:
             solve_leg(s, P + V((s * 0.113, 0, 0)), V((0, 0.226, -0.786)), 0.927)
+        elif "terminal" in name:
+            if s > 0:
+                feet[s] = solve_leg(s, P + V((s * 0.113, 0, 0)), V((0, -0.04, -0.85)), 0)
+            else:
+                feet[s] = solve_leg(s, P + V((s * 0.113, 0, 0)), V((0, 0.04, -0.85)), 0)
         else:
             feet[s] = limbs(s, P, T, L, R)
         if through:
             H = A + V((-s * 0.156, 0.236 * u - 0.21 * (1 - u), -0.548))
             H = grip_load(s, A, H, B)
-            if s == 1:
+            if name == "cable-pull-through":
+                junction = V((0, H.y + 0.16, H.z - 0.05))
+                segment(("rope", s), junction, H, 0.019, black)
+                segment(("knob", s), H + V((0, -0.04, 0.02)), H + V((0, 0.02, -0.01)), 0.030, black)
+                if s == 1:
+                    segment("cable", junction, (0, 1.084, -0.857), 0.008)
+            elif s == 1:
                 segment(
                     "cable",
                     (0, H.y, H.z),
@@ -286,12 +317,20 @@ def animate_training(u):
                 )
             grip_load(s, A, H, B, turn=0 if shared else pi / 2)
         elif sidebend:
-            H = A + B @ V((s * 0.096, -0.073, -0.611))
-            if s < 0 or equipment == "body":
-                H = A + B @ V((s * 0.153, 0, 0.548))
+            if name == "standing-side-bend-flow":
+                H = A + B @ V((s * 0.14, 0, 0.55))
+            elif s < 0:
+                # dumbbell-side-bend serbest sağ el belde (baş üstünde değil!)
+                H = P + B @ V((-0.21, -0.05, 0.14))
+            else:
+                H = A + B @ V((s * 0.096, -0.073, -0.611))
             grip_load(s, A, H, B)
         else:
             H = P + B @ V((s * 0.21, -0.069, 0.143))
+            if name == "cable-kickback":
+                H = V((s * 0.18, -0.62, 0.38))
+                grip_load(s, A, H, B, turn=0)
+                continue
             if "swing" in name:
                 if name == "lateral-leg-swing" or s < 0:
                     H = V((s*.238,-.51,.30)) if name == "lateral-leg-swing" else V((-.61,-.23,.30))
@@ -304,14 +343,15 @@ def animate_training(u):
         a, c = feet[-1], feet[1]
         if "terminal" in name:
             a = V((0.15, -0.879, -0.427))
-            c = P + T @ V((0.151, 0, -0.45))
+            c = P + V((0.113, -0.18 * (1 - u), -0.44))
         if "adduction" in name:
             a = V((1.071, 0, -0.786))
         for t in (-1, 1):
             off = V((0, t * 0.044, 0.059))
             segment(("band", t), a + off, c + off, 0.015)
     if name == "cable-kickback":
-        segment("wire", feet[1], (0.17, -1.172, -0.829))
+        segment("cuff", feet[1] + V((0, 0, -0.02)), feet[1] + V((0, 0, 0.06)), 0.052, black)
+        segment("wire", feet[1] + V((0, -0.04, 0.02)), (0.26, -0.88, -0.83), 0.008)
 
 
 def orb(pos, scale):
@@ -522,8 +562,8 @@ def squats(u):
                 P,
                 T,
                 L,
-                rz(s * 0.48)
-                @ rx(-0.58 * u if name == "cossack-squat" and s < 0 else 0),
+                rz(s * 0.48 - (0.45 * u if name == "cossack-squat" and s < 0 else 0))
+                @ rx(-1.12 * u if name == "cossack-squat" and s < 0 else 0),
             )
         elif hack or name.startswith("stability"):
             solve_leg(s, hip, V((0, -0.198, -0.85 + 0.129 * foot)), foot)
@@ -749,6 +789,11 @@ def special(u):
             H = P + B @ V((s * 0.214, -0.066, 0.156))
         if "crunch" in name:
             H = P + B @ V((s * 0.145, -0.114, 0.675))
+        if name == "nordic-hamstring-curl":
+            catch = sm((u - 0.35) / 0.55)
+            H_ready = P + B @ V((s * 0.18, -0.24, 0.44))
+            H_catch = V((s * 0.24, A.y - 0.14, -0.54))
+            H = H_ready.lerp(H_catch, catch)
         hold(s, A, H, B @ V((s * 0.676, 0.14, -1)), B, pi / 2)
         if name == "cable-crunch":
             top = V((0, -1.139, 1.141))
