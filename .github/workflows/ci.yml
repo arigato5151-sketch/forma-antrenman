@@ -45,7 +45,7 @@ jobs:
           {"muscles":["pectoralis_major"],"equipment":["bodyweight"]}
           EOF
           cat <<'EOF' > assets/catalog/exercises.json
-          [{"id":"stub-exercise","name":"Stub Exercise","description":"CI placeholder exercise.","instructions":["Step 1"],"tips":["Tip 1"],"category":"strength","bodyPart":"chest","difficulty":"beginner","equipment":["bodyweight"],"primaryMuscles":["pectoralis_major"],"secondaryMuscles":["triceps_brachii"],"isUnilateral":false,"imageStart":"stub-start.webp","imagePeak":"stub-peak.webp","source":[{"id":"stub","name":"Stub","fields":["name"],"attribution":"Stub"}],"license":[{"source":"Stub","name":"Stub","attribution":"Stub"}]}
+          [{"id":"stub-exercise","name":"Stub Exercise","description":"CI placeholder exercise.","instructions":["Step 1"],"tips":["Tip 1"],"category":"strength","bodyPart":"chest","difficulty":"beginner","equipment":["bodyweight"],"primaryMuscles":["pectoralis_major"],"secondaryMuscles":["triceps_brachii"],"isUnilateral":false,"imageStart":"stub-start.webp","imagePeak":"stub-peak.webp","source":[{"id":"stub","name":"Stub","fields":["name"],"attribution":"Stub"}],"license":[{"source":"Stub","name":"Stub","attribution":"Stub"}]}]
           EOF
           cat <<'EOF' > src/data/exerciseImages.ts
           import type { ImageSourcePropType } from 'react-native';
