@@ -468,7 +468,7 @@
   "kettlebell-swing-clean": ["gluteus_maximus", "hamstrings"],
   "kettlebell-tibialis-raise": ["tibialis_anterior"],
   "kettlebell-turkish-get-ups": ["anterior_deltoid", "gluteus_maximus", "rectus_abdominis"],
-  "kettlebell-windmills": ["adductors", "anterior_deltoid", "obliques"],
+  "kettlebell-windmills": ["anterior_deltoid", "gluteus_medius", "hamstrings", "obliques"],
   "landmine-press": ["anterior_deltoid", "pectoralis_major"],
   "medicine-ball-side-throw": ["obliques"],
   "medicine-ball-slam": ["rectus_abdominis"],

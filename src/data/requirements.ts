@@ -494,7 +494,7 @@ export const extras = new Map<string, ExtraRule>([
   ['kettlebell-shrug', { tag: 'kettlebell', muscles: ['trapezius'], required: ['kettlebell', 'second_kb'] }],
   ['kettlebell-sumo-high-pull', { tag: 'kettlebell', muscles: ['adductors', 'lateral_deltoid', 'trapezius'], required: ['kettlebell'] }],
   ['kettlebell-tibialis-raise', { tag: 'kettlebell', muscles: ['tibialis_anterior'], required: ['kettlebell', 'flat_bench'] }],
-  ['kettlebell-windmills', { tag: 'kettlebell', muscles: ['adductors', 'anterior_deltoid', 'obliques'], required: ['kettlebell'] }],
+  ['kettlebell-windmills', { tag: 'kettlebell', muscles: ['anterior_deltoid', 'gluteus_medius', 'hamstrings', 'obliques'], required: ['kettlebell'] }],
   ['kettlebell-wrist-curl', { tag: 'kettlebell', muscles: ['forearm_flexors'], required: ['kettlebell', 'second_kb', 'flat_bench'] }],
   ['leg-curl', { tag: 'leg_curl', muscles: ['hamstrings'], required: ['prone_curl'] }],
   ['machine-back-extension', { tag: 'back_extension_machine', muscles: ['erector_spinae'], required: ['back_extension_machine'] }],

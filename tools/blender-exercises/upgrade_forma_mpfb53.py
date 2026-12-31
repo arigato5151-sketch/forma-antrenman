@@ -40,7 +40,6 @@ DEFAULT_BASE = HERE / "mpfb_forma_base.blend"
 
 # render_clip.py ile uyumlu kamera döndürmeleri
 VIEW_YAW = {
-    "kettlebell-halo": 84,
     "seated-dip-machine": -105,
     "plate-loaded-seated-dip-machine": -105,
     "machine-triceps-extension": -108,
@@ -1008,7 +1007,7 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
             obl_y = np.minimum(yy + 0.085, 0.065 - yy)
             obl_m = np.clip(0.5 + np.minimum(np.minimum(obl_z, obl_x), obl_y) / 0.016, 0.0, 1.0).astype(np.float32)
             np.maximum(pri, obl_m, out=pri)
-        elif ex_id == "cossack-squat":
+        elif ex_id in ("cossack-squat", "side-lunge"):
             zz = dst_pts[:, 2]
             pri = np.where((dst_pts[:, 0] < -0.01) & (zz < 0.80), 0.0, pri)
             br = dst_rig.data.bones.get("thigh_r")
@@ -1029,6 +1028,131 @@ def transfer_muscles_kdtree(src_body, dst_human, dst_rig, scale_factor, forma_ar
                         0.0,
                     ).astype(np.float32)
                     np.maximum(sec, add_r, out=sec)
+        elif ex_id == "db-sumo-squat":
+            for side_sign, suffix in ((1.0, "_l"), (-1.0, "_r")):
+                b = dst_rig.data.bones.get(f"thigh{suffix}")
+                if b is not None:
+                    H = np.array(b.head_local[:], dtype=np.float32)
+                    T = np.array(b.tail_local[:], dtype=np.float32)
+                    axis = T - H
+                    length = float(np.linalg.norm(axis))
+                    if length >= 1e-4:
+                        u_b = axis / length
+                        rel = dst_pts - H
+                        t_b = (rel @ u_b) / length
+                        r_vec = rel - np.outer(t_b * length, u_b)
+                        r = np.linalg.norm(r_vec, axis=1)
+                        add_m = np.where(
+                            (t_b >= 0.16) & (t_b <= 0.84) & (r < 0.118) & (r_vec[:, 0] * side_sign < 0.015) & (r_vec[:, 1] < 0.045),
+                            1.0,
+                            0.0,
+                        ).astype(np.float32)
+                        np.maximum(sec, add_m, out=sec)
+        elif ex_id == "kettlebell-halo":
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            lat_d = (
+                ((ax - 0.224) / 0.058) ** 2
+                + ((yy + 0.008) / 0.064) ** 2
+                + ((zz - 1.332) / 0.068) ** 2
+            )
+            lat_delt = np.clip(
+                0.5 + np.minimum(0.045 * (1.0 - lat_d), ax - 0.174) / 0.015, 0.0, 1.0
+            ).astype(np.float32)
+            np.maximum(pri, lat_delt, out=pri)
+            ant_d = (
+                ((ax - 0.205) / 0.055) ** 2
+                + ((yy + 0.042) / 0.050) ** 2
+                + ((zz - 1.328) / 0.058) ** 2
+            )
+            ant_delt = np.clip(
+                0.5 + np.minimum(0.045 * (1.0 - ant_d), np.minimum(ax - 0.162, -0.008 - yy)) / 0.014,
+                0.0,
+                1.0,
+            ).astype(np.float32)
+            trap_z = np.minimum(zz - (1.18 + 0.70 * ax), (1.44 - 0.55 * ax) - zz)
+            trap_x = np.minimum(ax - 0.012, 0.172 - ax)
+            trap = np.clip(
+                0.5 + np.minimum(np.minimum(trap_z, trap_x), yy - 0.005) / 0.016, 0.0, 1.0
+            ).astype(np.float32)
+            np.maximum(sec, np.maximum(ant_delt, trap), out=sec)
+        elif ex_id == "kettlebell-single-leg-deadlift":
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            pri = np.where((dst_pts[:, 0] < -0.01) & (zz < 0.96), 0.0, pri)
+            bl = dst_rig.data.bones.get("thigh_l")
+            if bl is not None:
+                H = np.array(bl.head_local[:], dtype=np.float32)
+                T = np.array(bl.tail_local[:], dtype=np.float32)
+                axis = T - H
+                length = float(np.linalg.norm(axis))
+                if length >= 1e-4:
+                    u_b = axis / length
+                    rel = dst_pts - H
+                    t_b = (rel @ u_b) / length
+                    r_vec = rel - np.outer(t_b * length, u_b)
+                    r = np.linalg.norm(r_vec, axis=1)
+                    ham_l = np.where(
+                        (dst_pts[:, 0] > 0.0) & (t_b >= 0.12) & (t_b <= 0.88) & (r < 0.122) & (r_vec[:, 1] > -0.022),
+                        1.0,
+                        0.0,
+                    ).astype(np.float32)
+                    np.maximum(pri, ham_l, out=pri)
+            gmax_z = np.minimum(zz - 0.76, 0.96 - zz)
+            gmax_y = yy + 0.025
+            gmax_x = np.minimum(dst_pts[:, 0] - 0.015, 0.215 - dst_pts[:, 0])
+            gmax_l = np.clip(0.5 + np.minimum(np.minimum(gmax_z, gmax_y), gmax_x) / 0.018, 0.0, 1.0).astype(np.float32)
+            np.maximum(pri, gmax_l, out=pri)
+        elif ex_id == "kettlebell-windmills":
+            ax = np.abs(dst_pts[:, 0])
+            yy = dst_pts[:, 1]
+            zz = dst_pts[:, 2]
+            left_m = (dst_pts[:, 0] > 0.0).astype(np.float32)
+            for side_sign, suffix in ((1.0, "_l"), (-1.0, "_r")):
+                b = dst_rig.data.bones.get(f"thigh{suffix}")
+                if b is not None:
+                    H = np.array(b.head_local[:], dtype=np.float32)
+                    T = np.array(b.tail_local[:], dtype=np.float32)
+                    axis = T - H
+                    length = float(np.linalg.norm(axis))
+                    if length >= 1e-4:
+                        u_b = axis / length
+                        rel = dst_pts - H
+                        t_b = (rel @ u_b) / length
+                        r_vec = rel - np.outer(t_b * length, u_b)
+                        r = np.linalg.norm(r_vec, axis=1)
+                        inner_m = (t_b >= 0.14) & (t_b <= 0.86) & (r < 0.118) & (r_vec[:, 0] * side_sign < 0.015) & (r_vec[:, 1] < 0.045)
+                        # İç bacakları (adductors) birincil kırmızıdan ikincil turuncuya al
+                        pri = np.where(inner_m, 0.0, pri)
+                        np.maximum(sec, np.where(inner_m, 0.85, 0.0).astype(np.float32), out=sec)
+                        if side_sign > 0:
+                            ham_l = np.where(
+                                (dst_pts[:, 0] > 0.0) & (t_b >= 0.14) & (t_b <= 0.86) & (r < 0.120) & (r_vec[:, 1] > -0.020),
+                                1.0,
+                                0.0,
+                            ).astype(np.float32)
+                            np.maximum(pri, ham_l, out=pri)
+            obl_z = np.minimum(zz - 0.985, 1.205 - zz)
+            obl_x = np.minimum(ax - 0.082, 0.178 - ax)
+            obl_y = np.minimum(yy + 0.085, 0.065 - yy)
+            obl_l = np.clip(0.5 + np.minimum(np.minimum(obl_z, obl_x), obl_y) / 0.016, 0.0, 1.0).astype(np.float32) * left_m
+            ant_d = (
+                ((ax - 0.205) / 0.055) ** 2
+                + ((yy + 0.042) / 0.050) ** 2
+                + ((zz - 1.328) / 0.058) ** 2
+            )
+            ant_l = np.clip(
+                0.5 + np.minimum(0.045 * (1.0 - ant_d), np.minimum(ax - 0.162, -0.008 - yy)) / 0.014,
+                0.0,
+                1.0,
+            ).astype(np.float32) * left_m
+            gmed_z = np.minimum(zz - 0.855, 1.005 - zz)
+            gmed_y = np.minimum(yy + 0.085, 0.085 - yy)
+            gmed_x = ax - 0.092
+            gmed_l = np.clip(0.5 + np.minimum(np.minimum(gmed_z, gmed_y), gmed_x) / 0.016, 0.0, 1.0).astype(np.float32) * left_m
+            np.maximum(pri, np.maximum(np.maximum(obl_l, ant_l), gmed_l), out=pri)
         sec = np.clip(sec * (1.0 - pri * 0.85), 0.0, 1.0)
         pri = np.clip(pri, 0.0, 1.0)
 
@@ -1549,7 +1673,7 @@ def render_one(exercise_id, blend_path, entry, out_dir, args):
     if frames_dir.exists():
         shutil.rmtree(frames_dir, ignore_errors=True)
     frames_dir.mkdir(parents=True, exist_ok=True)
-    cycle = exercise_id in ("zottman-curl", "kettlebell-halo", "walking-lunge")
+    cycle = exercise_id in ("zottman-curl", "kettlebell-halo", "walking-lunge", "pause-deadlift")
     sample_frames = (
         ([1, 25, 49, 73] if cycle else [1, 25, 49])
         if args.preview_only
@@ -1557,11 +1681,7 @@ def render_one(exercise_id, blend_path, entry, out_dir, args):
     )
 
     for f in sample_frames:
-        if exercise_id == "pause-deadlift":
-            source = 24 * f / 27 if f < 27 else 24 + max(0, f - 34) * 25 / 15
-            source = max(1, source)
-            scene.frame_set(int(source), subframe=source % 1)
-        elif exercise_id == "plate-pinch":
+        if exercise_id == "plate-pinch":
             scene.frame_set(min(49, 2 * f - 1))
         else:
             scene.frame_set(f)

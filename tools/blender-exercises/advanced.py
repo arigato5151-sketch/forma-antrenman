@@ -116,18 +116,24 @@ def lift(u):
     elif jerk:
         bend = 0.546 * sin(pi * min(1, u / 0.54))
     elif not swinging and name not in ("muscle-snatch", "kettlebell-sumo-high-pull"):
-        if name == "snatch":
-            bend += 1.38 * phase(u, 0.48, 0.90)
+        if name in ("snatch", "hang-snatch"):
+            bend += (1.38 if name == "snatch" else 1.32) * phase(u, 0.48, 0.90)
         elif name == "clean":
             bend += 1.42 * phase(u, 0.48, 0.90)
         elif name == "hang-clean":
             bend += 1.40 * phase(u, 0.48, 0.90)
+        elif name == "hang-power-clean":
+            bend += 0.72 * phase(u, 0.46, 0.90)
         else:
             bend += (0.33 if "power" in name or "split" in name else 0.764) * sin(
                 pi * catch
             )
     if name in ("clean", "hang-clean"):
         tilt += 0.22 * phase(u, 0.48, 0.90)
+    elif name == "hang-power-clean":
+        tilt += 0.14 * phase(u, 0.46, 0.90)
+    elif name == "hang-snatch":
+        tilt += 0.16 * phase(u, 0.48, 0.90)
     if "jerk" in name:
         bend += 0.44 * phase(u, 0.56, 0.92)
     split_dist = (
@@ -194,9 +200,9 @@ def lift(u):
                 P + V((0.24, -0.22, 0.54))
                 if name == "kettlebell-swing-clean" and s > 0
                 else P + V((s * width, -0.14, 0.62))
-                if name == "snatch"
+                if name in ("snatch", "hang-snatch")
                 else P + V((s * width, -0.155, 0.565))
-                if name in ("clean", "hang-clean", "clean-and-jerk")
+                if name in ("clean", "hang-clean", "hang-power-clean", "clean-and-jerk")
                 else P + V((s * width, -0.236, 0.575))
             )
             H = start.lerp(catch_target, catch)
@@ -204,15 +210,15 @@ def lift(u):
                 H = start.lerp(P + V((s * width, -0.20, 0.50)), catch)
             overhead_target = (
                 P + V((s * width, -0.02, 1.15))
-                if name == "snatch"
+                if name in ("snatch", "hang-snatch")
                 else P + V((s * width, -0.044, 1.147))
             )
             H = H.lerp(overhead_target, overhead)
-            if snatch and name != "snatch":
+            if snatch and name not in ("snatch", "hang-snatch"):
                 H.y -= .12 * sin(pi * overhead)
             # Spread elbow turnover over the entire catch, rather than the last few frames.
             turnover = catch if snatch or "clean-and-press" in name else phase(catch, 0.38, 0.92)
-            if name in ("clean", "hang-clean"):
+            if name in ("clean", "hang-clean", "hang-power-clean"):
                 turnover_c = phase(catch, 0.28, 0.82)
                 pole = V((s * (0.85 - 0.65 * turnover_c), 0.25 - 1.25 * turnover_c, 0.70 - 0.55 * turnover_c))
             elif name == "clean-and-jerk":
@@ -228,7 +234,7 @@ def lift(u):
             else:
                 pole = (
                     V((s * 0.95, 0.20, 0.95 - 1.55 * turnover))
-                    if name == "snatch"
+                    if name in ("snatch", "hang-snatch")
                     else V((s * 0.878, 0.362, 0.53 - 1.348 * turnover))
                 )
         if (name.startswith("one-arm") or name in ("dumbbell-snatch", "kettlebell-swing-clean")) and s < 0:
@@ -1213,6 +1219,8 @@ def more_camera():
         cam.location = (1.65, 4.1, 1.44)
     if "windmill" in name:
         cam.location = (1.59, -4.64, 1.7)
+    if name == "kettlebell-halo":
+        cam.location = (2.6, -3.5, 1.35)
     if "landmine" in name:
         cam.location = (4.36, -1.246, 1.27)
     return V(
@@ -1285,7 +1293,11 @@ def more_motion(u):
             P = V((0, 0, -0.37 + 0.335 * sin(pi * u) + flight))
             B = rx(0.197 * (1 - sin(pi * u)))
     elif wind:
-        B = Matrix.Rotation(-0.947 * u, 3, "Y") @ rx(0.376 * u) @ rz(-0.551 * u)
+        if name == "kettlebell-windmills":
+            P = V((0.06 * u, 0, 0.0))
+            B = Matrix.Rotation(-0.90 * u, 3, "Y") @ rx(0.34 * u) @ rz(-0.50 * u)
+        else:
+            B = Matrix.Rotation(-0.947 * u, 3, "Y") @ rx(0.376 * u) @ rz(-0.551 * u)
     elif name == "kettlebell-tibialis-raise":
         thigh = -1.57
     elif name == "plate-pinch":
@@ -1344,6 +1356,9 @@ def more_motion(u):
     for s in (-1, 1):
         A = P + B @ V((s * 0.212, 0.025, 0.535))
         T, L, R = rx(thigh), rx(shin), rx(0)
+        if name == "kettlebell-windmills":
+            T = L = Matrix.Rotation(-s * 0.14, 3, "Y")
+            R = rz(-0.72)
         if name == "jumping-jacks":
             T = L = Matrix.Rotation(-s * 0.392 * u, 3, "Y")
         if name == "kettlebell-tibialis-raise" and s > 0:
@@ -1403,22 +1418,19 @@ def more_motion(u):
                 H = A + V((s * 0.11, -0.612 * sin(t), -0.612 * cos(t)))
         elif wind or turk:
             if s > 0:
-                H = A + V((0.054, -0.046, 0.617))
+                H = A + V((0.02, -0.02, 0.62)) if name == "kettlebell-windmills" else A + V((0.054, -0.046, 0.617))
             elif turk:
                 H = A + V((-0.355, 0.262, -0.431))
             else:
                 H = A + V((-0.117, -0.225, -0.554))
         elif name == "kettlebell-halo":
-            u = (i - 1) / 96
-            C = V(
-                (
-                    0.218 * sin(2 * pi * u),
-                    -0.261 * cos(2 * pi * u),
-                    0.716 + 0.105 * sin(pi * u),
-                )
-            )
-            H = C + V((s * 0.067, 0, 0))
-            pole = V((s * 0.94, -0.18, -0.19))
+            # Göğüs önünde başlar, baş çevresinde tam 360° daire tamamlayıp göğüs önüne döner
+            u_h = (i - 1) / 96.0
+            t_h = 0.5 - 0.5 * cos(2 * pi * u_h)
+            z_h = 0.47 + 0.30 * (2 * t_h - t_h * t_h)
+            C = V((0.255 * sin(2 * pi * u_h), -0.275 * cos(2 * pi * u_h) + 0.02, z_h))
+            H = C + V((s * 0.075, 0, -0.02))
+            pole = V((s * 0.92, -0.22 * cos(2 * pi * u_h), -0.25))
         elif name == "kettlebell-tibialis-raise":
             H = A + V((s * 0.036, -0.277, -0.455))
         elif "landmine" in name:

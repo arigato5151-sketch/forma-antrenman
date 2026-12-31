@@ -78,7 +78,7 @@ def prepare_equipment(name, scene, cam):
         # Frame the support surface and the implement together with the athlete.
         x,y,z,h,size = {
             'single-arm-db-row': (3.7, -1.55, 2.14, -.125, 2.56),
-            'kettlebell-single-leg-deadlift': (-3.92, 1.68, 1.17, -.05, 2.49),
+            'kettlebell-single-leg-deadlift': (3.55, 2.35, 1.12, -.05, 2.48),
             'back-extension': (3.7, 2.05, 1.85, -0.10, 2.48),
             'behind-the-neck-press': (4,3,1.5,.177,2.85),
             'bent-knee-copenhagen-raises': (-4,2.8,2.15,.17,2.4),
@@ -261,6 +261,9 @@ def add_props(name, scene):
         if name == 'weighted-pull-up':
             cam.location = (3.5, 2.5, 1.15)
             target = Vector((0, 0.08, 0.12))
+        elif name == 'shrimp-squat':
+            cam.location = (-3.6, -2.8, 1.08)
+            target = Vector((0, 0.04, -0.08))
         else:
             cam.location = (3.9,-3.75,1.12)
             target = Vector((0,0,-.08))

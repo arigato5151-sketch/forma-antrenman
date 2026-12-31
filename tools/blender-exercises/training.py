@@ -151,6 +151,12 @@ def camera_training():
         cam.location = (3.3, -3.5, 1.35)
     if name == "walking-lunge":
         cam.location = (3.8, -2.2, 1.30)
+    if name == "side-lunge":
+        cam.location = (2.1, -4.3, 1.55)
+        focus = V((0.28, 0, -0.05))
+        cam.rotation_euler = (focus - cam.location).to_track_quat("-Z", "Y").to_euler()
+        cam.data.ortho_scale = 2.65
+        return
     focus = V((0, 0.08 if name == "banded-standing-curl" else (-0.158 if rdl or step or through else 0), -0.18 if name == "banded-standing-curl" else (0.182 if step else -0.047)))
     cam.rotation_euler = (focus - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.ortho_scale = 2.63 if step or "press" in name else 2.38
@@ -436,6 +442,10 @@ def squats(u):
         depth = 1.636 * u
         shin = 0.713 * u
         pitch = 0.725 * u
+    if name == "shrimp-squat":
+        depth = 1.48 * u
+        shin = 0.66 * u
+        pitch = 0.14 + 0.36 * u
     if name == "single-leg-box-squat":
         depth = 1.455 * u
         shin = 0.415 * u
@@ -468,8 +478,14 @@ def squats(u):
         key(ball, (0, 0.434, 0.362 + P.z), rx(P.z / 0.302))
     if step:
         h = 0.211 if name.startswith("balance") else 0.319
-        P = V((0, -0.357 * u, h * u - 0.058 * sin(pi * u)))
-        pitch = 0.318 * (1 - u)
+        if name == "step-up-to-balance":
+            place_s = sm(u / 0.34)
+            drive_s = sm((u - 0.26) / 0.74)
+            P = V((0, 0.06 - 0.417 * drive_s, h * drive_s - 0.045 * sin(pi * drive_s)))
+            pitch = 0.24 * sin(pi * drive_s)
+        else:
+            P = V((0, -0.357 * u, h * u - 0.058 * sin(pi * u)))
+            pitch = 0.318 * (1 - u)
     if lunge or bulgarian:
         pitch = 0.239 * u
         P = V(
@@ -479,33 +495,72 @@ def squats(u):
                 -0.131 - 0.282 * u if bulgarian else -0.064 - 0.353 * u,
             )
         )
+    if name == "kettlebell-bulgarian-split-squat":
+        pitch = 0.18 * u
+        P = V((0, -0.14 + 0.10 * u, -0.025 - 0.375 * u))
+    if name == "trx-lunge":
+        step_trx = sm(u / 0.45)
+        drop_trx = sm((u - 0.22) / 0.78)
+        P = V((0, 0.08 * step_trx + 0.06 * drop_trx, -0.03 * step_trx - 0.36 * drop_trx))
+        pitch = 0.14 * drop_trx
     if name == "kettlebell-rotational-lunge":
         pitch = 0.18 * u
         P = V((0, 0.08 * u, -0.38 * sm(u)))
     if name == "kettlebell-lunge-press":
         P.y -= .24 * u
     if lat_squat:
-        P = V((0.324 * u, 0.165 * u, -0.104 - 0.273 * u))
-        pitch = 0.614 * u
+        if name == "side-lunge":
+            step_s = sm(u / 0.48)
+            drop_s = sm((u - 0.25) / 0.75)
+            P = V((0.46 * step_s + 0.12 * drop_s, 0.14 * drop_s, -0.06 * step_s - 0.22 * drop_s))
+            pitch = 0.44 * drop_s
+        else:
+            P = V((0.324 * u, 0.165 * u, -0.104 - 0.273 * u))
+            pitch = 0.614 * u
     B = rx(pitch)
     if name == "kettlebell-rotational-lunge":
         # Gövde ön bacak (+X) tarafına net döner
         B = rx(0.18 * u) @ rz(0.92 * u)
     pose_torso(P, B, rx(0.688 * pitch))
+    shrimp_foot = None
     for s in (-1, 1):
         A = P + B @ V((s * 0.212, 0.025, 0.535))
         hip = P + V((s * 0.113, 0, 0))
         if pistol and s < 0:
-            t = rx(-0.26 - 1.445 * u)
-            shin_free = rx(0.614 + 1.106 * u) if name == "shrimp-squat" else t
-            limbs(s, P, t, shin_free, shin_free)
+            if name == "shrimp-squat":
+                t_ang = 0.08 - 0.26 * u
+                shin_ang = 2.74 + 0.08 * u
+                T_sh = rx(t_ang)
+                L_sh = rx(shin_ang)
+                limbs(s, P, T_sh, L_sh, L_sh)
+                shrimp_knee = hip + T_sh @ V((-0.034, 0, -0.45))
+                shrimp_foot = shrimp_knee + L_sh @ V((-0.029, 0, -0.40)) + V((0, 0.03, 0.05))
+            else:
+                t = rx(-0.26 - 1.445 * u)
+                limbs(s, P, t, t, t)
         elif step:
-            if s > 0:
+            if name == "step-up-to-balance":
+                if s > 0:
+                    solve_leg(s, hip, V((0, 0.06 - 0.417 * place_s, -0.85 + h * place_s + 0.12 * sin(pi * place_s))), 0)
+                else:
+                    limbs(s, P, rx(-1.58 * drive_s), rx(0.24 * sin(pi * drive_s)), rx(0))
+            elif s > 0:
                 solve_leg(s, hip, V((0, -0.357, -0.85 + h)), 0)
             elif "balance" in name and not name.startswith("balance"):
                 limbs(s, P, rx(-1.632 * u), rx(0.338 * sin(pi * u)), rx(0))
             else:
                 solve_leg(s, hip, V((0, -0.357 * u, -0.85 + h * u)), 0.21 * sin(pi * u))
+        elif name == "kettlebell-bulgarian-split-squat":
+            if s > 0:
+                solve_leg(s, hip, V((0, -0.22, -0.85)), 0)
+            else:
+                # Bağcık/ayak üstü kutu yüzeyine düz oturur (parmak ucu bükümü yok)
+                solve_leg(s, hip, V((0, 0.48, -0.50)), pi - 0.25)
+        elif name == "trx-lunge":
+            if s > 0:
+                solve_leg(s, hip, V((0, -0.04, -0.85)), 0)
+            else:
+                solve_leg(s, hip, V((0, 0.02 + 0.54 * step_trx, -0.85 + 0.08 * step_trx + 0.07 * sin(pi * step_trx))), 1.15 * step_trx)
         elif name == "kettlebell-rotational-lunge":
             if s > 0:
                 solve_leg(s, hip, V((0, -0.04 - 0.08 * u, -0.85)), 0)
@@ -544,27 +599,43 @@ def squats(u):
                     1.336 if bulgarian else 1.179 * u,
                 )
         elif lat_squat:
-            dst = V((s * 0.563, 0, -0.85))
-            axis = (dst - hip).normalized()
-            d = min(0.852, (dst - hip).length)
-            pole = V((s * 0.74, -1, 0))
-            along = (d * d + 0.452**2 - 0.401**2) / (2 * d)
-            K = (
-                hip
-                + axis * along
-                + (pole - axis * axis.dot(pole)).normalized()
-                * max(0, 0.452**2 - along**2) ** 0.5
-            )
-            T = V((s * 0.034, 0, -0.45)).rotation_difference(K - hip).to_matrix()
-            L = V((s * 0.029, 0, -0.4)).rotation_difference(dst - K).to_matrix()
-            limbs(
-                s,
-                P,
-                T,
-                L,
-                rz(s * 0.48 - (0.45 * u if name == "cossack-squat" and s < 0 else 0))
-                @ rx(-1.12 * u if name == "cossack-squat" and s < 0 else 0),
-            )
+            if name == "side-lunge":
+                dst = V((-0.14, 0, -0.85)) if s < 0 else V((0.14 + 0.72 * step_s, 0, -0.85 + 0.075 * sin(pi * step_s)))
+                axis = (dst - hip).normalized()
+                d = min(0.852, (dst - hip).length)
+                pole = V((s * 0.74, -1, 0))
+                along = (d * d + 0.452**2 - 0.401**2) / (2 * d)
+                K = (
+                    hip
+                    + axis * along
+                    + (pole - axis * axis.dot(pole)).normalized()
+                    * max(0, 0.452**2 - along**2) ** 0.5
+                )
+                T = V((s * 0.034, 0, -0.45)).rotation_difference(K - hip).to_matrix()
+                L = V((s * 0.029, 0, -0.4)).rotation_difference(dst - K).to_matrix()
+                limbs(s, P, T, L, rz(s * 0.18 * step_s))
+            else:
+                dst = V((s * 0.563, 0, -0.85))
+                axis = (dst - hip).normalized()
+                d = min(0.852, (dst - hip).length)
+                pole = V((s * 0.74, -1, 0))
+                along = (d * d + 0.452**2 - 0.401**2) / (2 * d)
+                K = (
+                    hip
+                    + axis * along
+                    + (pole - axis * axis.dot(pole)).normalized()
+                    * max(0, 0.452**2 - along**2) ** 0.5
+                )
+                T = V((s * 0.034, 0, -0.45)).rotation_difference(K - hip).to_matrix()
+                L = V((s * 0.029, 0, -0.4)).rotation_difference(dst - K).to_matrix()
+                limbs(
+                    s,
+                    P,
+                    T,
+                    L,
+                    rz(s * 0.48 - (0.45 * u if name == "cossack-squat" and s < 0 else 0))
+                    @ rx(-1.12 * u if name == "cossack-squat" and s < 0 else 0),
+                )
         elif hack or name.startswith("stability"):
             solve_leg(s, hip, V((0, -0.198, -0.85 + 0.129 * foot)), foot)
         else:
@@ -593,7 +664,10 @@ def squats(u):
             )
             turn = 0
         elif name.startswith("trx"):
-            H = A + V((s * 0.033, -0.421 - 0.172 * u, -0.217 + 0.356 * u))
+            if name == "trx-lunge":
+                H = A + V((s * 0.03, -0.36 - 0.22 * drop_trx, -0.24 + 0.22 * drop_trx))
+            else:
+                H = A + V((s * 0.033, -0.421 - 0.172 * u, -0.217 + 0.356 * u))
             segment(("strap", s), H, (s * 0.113, -1.17, 1.23), 0.014, black)
         elif hack:
             segment(
@@ -651,7 +725,12 @@ def squats(u):
                 rack_load = True
                 turn = 0
             else:
-                H = A + V((s * 0.121, -0.053, -0.591))
+                H = A + V((s * 0.14, -0.05, -0.55)) if name == "kettlebell-bulgarian-split-squat" else A + V((s * 0.121, -0.053, -0.591))
+        elif name == "shrimp-squat" and s < 0 and shrimp_foot is not None:
+            H = shrimp_foot
+            pole = V((-0.45, 1.0, -0.20))
+        elif name == "side-lunge":
+            H = P + B @ V((s * 0.09, -0.26 - 0.18 * drop_s, 0.40 - 0.04 * drop_s))
         elif pistol or lat_squat or name.startswith("stability"):
             H = A + V((0, -0.592, -0.102))
         else:

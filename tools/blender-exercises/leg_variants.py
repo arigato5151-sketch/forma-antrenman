@@ -178,7 +178,6 @@ def arm_to(A, H, pole, s, body):
 def animate_legs(u):
     if hinge and name in {
         "deadlift",
-        "pause-deadlift",
         "deficit-deadlift",
         "hex-bar-deadlift",
         "sumo-deadlift",
@@ -188,12 +187,24 @@ def animate_legs(u):
         "rack-pull",
     }:
         u = 1 - u
+    if name == "pause-deadlift":
+        # C1-sürekli tek yönlü 96 karelik döngü: f1 yer -> f25 diz altında duraklama -> f49 dik kilitlenme -> f73/f96 yere iniş
+        t_pd = (i - 1) / 96.0
+        if t_pd < 0.18:
+            lift_pd = 0.45 * sm(t_pd / 0.18)
+        elif t_pd < 0.30:
+            lift_pd = 0.45
+        elif t_pd < 0.50:
+            lift_pd = 0.45 + 0.55 * sm((t_pd - 0.30) / 0.20)
+        elif t_pd < 0.62:
+            lift_pd = 1.0
+        else:
+            lift_pd = 1.0 - sm((t_pd - 0.62) / 0.38)
+        u = 1.0 - lift_pd
     if name == "pause-squat":
         u = min(1, u * 1.33)
     if name == "squat-pulse":
         u = 0.74 + 0.26 * u
-    if name == "pause-deadlift":
-        u = min(u, 0.55) + max(0, u - 0.72) * 0.45 / 0.28
     tilt = 0.63 * u
     bend = -1.54 * u
     lean = 0.57 * u
@@ -246,7 +257,7 @@ def animate_legs(u):
     ankle = V((0, -0.145, -0.95)) + rx(foot) @ V((0, 0.145, 0.1))
     toes = p[p[:, 2] < -0.89]
     ankle.z = -0.954 - min((toes[:, 2] + 0.85) * cos(foot) + toes[:, 1] * sin(foot))
-    spread = 0.225 if wide else 0
+    spread = 0.42 if name == "db-sumo-squat" else (0.225 if wide else 0)
     shin = rx(tilt) @ ry(-spread)
     thigh = rx(bend) @ ry(-spread)
     knee = ankle - shin @ V((0.029, 0, -0.4))
@@ -350,7 +361,7 @@ def animate_legs(u):
         pickup.y = bar_y
         pickup.z = hand_height(lean)
     elif single:
-        pickup = shoulder + V((0, -0.177, -0.585))
+        pickup = shoulder + V((0, -0.177, -0.52 if name == "db-sumo-squat" else -0.585))
     if bar:
         key(
             shaft,
@@ -369,7 +380,7 @@ def animate_legs(u):
         if not split:
             pose("thigh" + k, hip, T)
             pose("shin" + k, K, L)
-            pose("foot" + k, B, rz(s * 0.31 if wide else 0) @ rx(foot))
+            pose("foot" + k, B, rz(s * (0.68 if name == "db-sumo-squat" else 0.31) if wide else 0) @ rx(foot))
         if split:
             if name == "smith-machine-reverse-lunge":
                 if s == 1:
@@ -483,7 +494,7 @@ def solve_leg(s, hip, target, foot_pitch):
     ankle = knee + L @ V((s * 0.029, 0, -0.4))
     pose("thigh" + str(s), hip, T)
     pose("shin" + str(s), knee, L)
-    if "bulgarian" in name or name == "hack-squat":
+    if ("bulgarian" in name and name != "kettlebell-bulgarian-split-squat") or name == "hack-squat":
         pitch = atan2(target.y - knee.y, knee.z - target.z)
         foot_pitch = min(pitch + 0.65, max(pitch - 0.65, foot_pitch))
     pose("foot" + str(s), ankle, rx(foot_pitch))
