@@ -12,15 +12,29 @@ export default function ProgramsScreen() {
   const db = useSQLiteContext();
   const [name, setName] = useState('');
   const [programs, setPrograms] = useState<TrainingProgram[]>([]);
-  const refresh = useCallback(async () => setPrograms(await getPrograms(db)), [db]);
+  const [error, setError] = useState('');
+  const refresh = useCallback(async () => {
+    try {
+      const rows = await getPrograms(db);
+      setPrograms(rows);
+      setError('');
+    } catch {
+      setError('Programlar yüklenemedi. Tekrar dene.');
+    }
+  }, [db]);
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
   const add = async () => {
     if (!name.trim()) return;
-    const id = await createProgram(db, name);
-    setName('');
-    await refresh();
-    router.push({ pathname: '/program/[id]', params: { id } });
+    try {
+      setError('');
+      const id = await createProgram(db, name);
+      setName('');
+      await refresh();
+      router.push({ pathname: '/program/[id]', params: { id } });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Program oluşturulamadı.');
+    }
   };
 
   return (
@@ -54,6 +68,7 @@ export default function ProgramsScreen() {
           <TextInput accessibilityLabel="Program adı" value={name} onChangeText={setName} placeholder="Örn. Güç antrenmanı" placeholderTextColor={colors.muted} style={styles.input} returnKeyType="done" onSubmitEditing={() => void add()} />
           <Pressable accessibilityRole="button" onPress={() => void add()} style={styles.primary}><Text style={styles.primaryText}>Program oluştur</Text></Pressable>
         </View>
+        {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
         <Text style={styles.section}>Programlarım · {programs.length}</Text>
         {programs.length === 0 ? <Text style={styles.empty}>Henüz program yok. İlk programını yukarıdan oluştur.</Text> : programs.map((program) => (
           <Link key={program.id} href={{ pathname: '/program/[id]', params: { id: program.id } }} asChild>
@@ -82,6 +97,7 @@ const styles = StyleSheet.create({
   primaryText: { color: colors.background, fontSize: 13, fontWeight: '900' },
   section: { color: colors.ink, fontSize: 17, fontWeight: '900', marginTop: 18 },
   empty: { backgroundColor: colors.surface, borderRadius: radius.card, color: colors.muted, lineHeight: 20, padding: 18 },
+  errorText: { backgroundColor: 'rgba(197, 78, 68, 0.18)', borderRadius: radius.control, color: '#FFB4AC', fontSize: 12, fontWeight: '700', lineHeight: 18, padding: 12 },
   programCard: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.card, borderWidth: 1, flexDirection: 'row', gap: 12, padding: 15 },
   aiProgramCard: { alignItems: 'center', backgroundColor: 'rgba(198, 243, 107, 0.1)', borderColor: colors.accent, borderRadius: radius.card, borderWidth: 1, flexDirection: 'row', gap: 12, padding: 15 },
   aiMark: { alignItems: 'center', backgroundColor: colors.accent, borderRadius: 12, height: 42, justifyContent: 'center', width: 42 },

@@ -188,8 +188,12 @@ checkDraft().catch(error => { console.error(error); process.exitCode = 1; });
 async function checkCatalogSurfaces() {
   const localization = loadFile('localization');
   const labels = loadFile('labels', { './requirements': shared });
+  const nodeCrypto = require('node:crypto');
   const data = loadFile('../db/database', {
-    '@/data/localization': localization, '../data/labels': labels, '../data/requirements': shared,
+    '@/data/localization': localization,
+    '../data/labels': labels,
+    '../data/requirements': shared,
+    '../auth/crypto': { sha256Hex: (v) => nodeCrypto.createHash('sha256').update(v).digest('hex') },
   });
   const entries = [...catalog.values()];
   const snapshots = entries.map((e,i) => ({
@@ -224,9 +228,10 @@ async function checkCatalogSurfaces() {
   for (const e of entries) {
     const id = e.id;
     const asset = images.split('\n').find(line => line.includes('"'+id+'":'));
-    for (const suffix of ['-start.webp','-peak.webp','-kas.mp4']) {
+    for (const suffix of ['-start.webp','-peak.webp']) {
       assert(asset?.includes('/'+id+suffix+"'"),id+suffix);
     }
+    assert(asset?.includes('hasVideo: true'), id + ' hasVideo');
     assert.deepEqual([...animations[id]].sort(),[...e.primaryMuscles].sort(),id);
     assert(e.primaryMuscles.length && !e.primaryMuscles.some(m=>e.secondaryMuscles.includes(m)),id);
     const actual = [library.get(id), await data.getExerciseById(store,id), planner.get(id)].map(localization.localizeExercise);

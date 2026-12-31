@@ -106,7 +106,7 @@ for (const exercise of repdbRoot.exercises) {
   const freeMatch = override?.useRepdbInstructions || override?.instructions
     ? null
     : freeByName.get(normalizedName);
-  const primaryMuscles = exercise.primary_muscles ?? [];
+  const primaryMuscles = override?.primaryMuscles ?? (exercise.primary_muscles ?? []);
   const secondaryMuscles = override?.secondaryMuscles ?? (exercise.secondary_muscles ?? []);
   const equipment = override?.equipment ?? (exercise.equipment ? [exercise.equipment] : []);
 
@@ -160,8 +160,11 @@ for (const exercise of repdbRoot.exercises) {
     source: sources,
     license: licenses,
   });
+  const bundleVideos = process.argv.includes('--bundle-videos');
   const videoEntry = visualOverride
-    ? `, video: require('../../assets/${imageDirectory}/${visualOverride.video}')`
+    ? bundleVideos
+      ? `, hasVideo: true, video: require('../../assets/${imageDirectory}/${visualOverride.video}')`
+      : ', hasVideo: true'
     : '';
   imageEntries.push(
     `  ${JSON.stringify(exercise.id)}: { start: require('../../assets/${imageDirectory}/${startFile}'), peak: require('../../assets/${imageDirectory}/${peakFile}')${videoEntry} },`,
@@ -179,7 +182,7 @@ const catalogOptions = {
 writeFileSync(path.join(catalogDir, 'catalog-options.json'), `${JSON.stringify(catalogOptions)}\n`);
 writeFileSync(
   path.join(projectRoot, 'src', 'data', 'exerciseImages.ts'),
-  `import type { ImageSourcePropType } from 'react-native';\n\nexport const exerciseImages: Record<string, { start: ImageSourcePropType; peak: ImageSourcePropType; video?: number }> = {\n${imageEntries.join('\n')}\n};\n`,
+  `import type { ImageSourcePropType } from 'react-native';\n\nexport const exerciseImages: Record<string, { start: ImageSourcePropType; peak: ImageSourcePropType; hasVideo?: boolean; video?: number }> = {\n${imageEntries.join('\n')}\n};\n`,
 );
 
 const stats = {

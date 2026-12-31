@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Link } from 'expo-router';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -12,7 +13,7 @@ type Props = {
   onToggleFavorite: (exercise: Exercise) => void;
 };
 
-export function ExerciseCard({ exercise, onToggleFavorite }: Props) {
+export const ExerciseCard = memo(function ExerciseCard({ exercise, onToggleFavorite }: Props) {
   const displayExercise = localizeExercise(exercise);
   const englishName = englishExerciseName(exercise);
   const image = exerciseImages[exercise.id];
@@ -33,7 +34,7 @@ export function ExerciseCard({ exercise, onToggleFavorite }: Props) {
             <Text style={styles.equipment}>{equipment}</Text>
             <View style={styles.poseTag}>
               <View style={styles.poseDot} />
-              <Text style={styles.poseText}>{image.video ? 'Hareket videosu' : '2 poz animasyonu'}</Text>
+              <Text style={styles.poseText}>{(image.video || image.hasVideo) ? 'Hareket videosu' : '2 poz animasyonu'}</Text>
             </View>
           </View>
         </Pressable>
@@ -51,7 +52,7 @@ export function ExerciseCard({ exercise, onToggleFavorite }: Props) {
       </Pressable>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrapper: { marginBottom: 12 },

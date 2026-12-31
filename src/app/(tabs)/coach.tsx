@@ -2,6 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
+  FlatList,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -37,9 +38,16 @@ import {
   saveGeminiSettings,
   type GeminiModelOption,
 } from '@/ai/settings';
+import { useAuth } from '@/auth/provider';
+import { callCloudAiCoach, fetchCloudAiQuota, type CloudAiQuota } from '@/cloud/sync';
 import { AiProgramCard } from '@/components/AiProgramCard';
 import { localizeExercise } from '@/data/localization';
-import { getExerciseById } from '@/db/database';
+import {
+  clearCoachMessages,
+  getCoachMessages,
+  getExerciseById,
+  saveCoachMessage,
+} from '@/db/database';
 import { useSQLiteContext } from '@/db/provider';
 import { colors, radius } from '@/theme';
 
@@ -63,14 +71,41 @@ const QUICK_PROMPTS = [
 
 const GENERATE_NOW_PATTERN = /şimdi oluştur|simdi olustur|hemen hazırla|hemen hazirla|programı oluştur|programi olustur/i;
 
+function persistCoachMessage(
+  db: ReturnType<typeof useSQLiteContext>,
+  targetMode: CoachMode,
+  msg: ChatMessage,
+) {
+  const payload =
+    msg.retryText !== undefined || msg.program || msg.quickReplies || msg.step
+      ? {
+          retryText: msg.retryText,
+          program: msg.program,
+          quickReplies: msg.quickReplies,
+          step: msg.step,
+        }
+      : null;
+  void saveCoachMessage(db, {
+    id: msg.id,
+    mode: targetMode,
+    role: msg.role,
+    text: msg.text,
+    payload,
+    createdAt: new Date().toISOString(),
+  }).catch(() => {});
+}
+
 export default function CoachScreen() {
   const db = useSQLiteContext();
+  const { cloudUser } = useAuth();
   const params = useLocalSearchParams<{ exerciseId?: string; prompt?: string; mode?: string }>();
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const listRef = useRef<ComponentRef<typeof FlatList<ChatMessage>>>(null);
   const abortRef = useRef<AbortController | null>(null);
   const historyRef = useRef<GeminiHistoryTurn[]>([]);
   const nextMessageIdRef = useRef(0);
   const lastScrollAtRef = useRef(0);
+  const streamBufferRef = useRef('');
+  const streamTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const interviewStepRef = useRef(0);
   const interviewAnswersRef = useRef<Partial<Record<InterviewStepKey, string>>>({});
   const currentProgramRef = useRef<AiGeneratedProgram | null>(null);
@@ -79,6 +114,9 @@ export default function CoachScreen() {
   const [model, setModel] = useState(DEFAULT_GEMINI_MODEL);
   const [cachedModels, setCachedModels] = useState<GeminiModelOption[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [cloudQuota, setCloudQuota] = useState<CloudAiQuota | null>(null);
+  const hasAiAccess = Boolean(apiKey || cloudUser);
+  const usingCloudProxy = Boolean(!apiKey && cloudUser);
 
   const [setupKey, setSetupKey] = useState('');
   const [setupBusy, setSetupBusy] = useState(false);
@@ -103,7 +141,21 @@ export default function CoachScreen() {
 
   const makeMessageId = useCallback((prefix: string) => {
     nextMessageIdRef.current += 1;
-    return `${prefix}-${nextMessageIdRef.current}`;
+    return `${prefix}-${Date.now().toString(36)}-${nextMessageIdRef.current}`;
+  }, []);
+
+  const persistMessage = useCallback(
+    (targetMode: CoachMode, msg: ChatMessage) => {
+      persistCoachMessage(db, targetMode, msg);
+    },
+    [db],
+  );
+
+  const clearStreamTimer = useCallback(() => {
+    if (streamTimerRef.current !== null) {
+      clearTimeout(streamTimerRef.current);
+      streamTimerRef.current = null;
+    }
   }, []);
 
   const scrollToBottom = useCallback((throttled = false) => {
@@ -115,9 +167,49 @@ export default function CoachScreen() {
       lastScrollAtRef.current = Date.now();
     }
     setTimeout(() => {
-      scrollRef.current?.scrollToEnd({ animated: true });
+      listRef.current?.scrollToEnd({ animated: true });
     }, 40);
   }, []);
+
+  const loadMessagesForMode = useCallback(
+    async (targetMode: CoachMode): Promise<ChatMessage[]> => {
+      try {
+        const rows = await getCoachMessages(db, targetMode);
+        const restored: ChatMessage[] = rows.map((row) => {
+          const payload = row.payload as Partial<ChatMessage> | null;
+          return {
+            id: row.id,
+            role: row.role,
+            text: row.text,
+            ...(payload?.retryText !== undefined ? { retryText: payload.retryText } : {}),
+            ...(payload?.program ? { program: payload.program } : {}),
+            ...(Array.isArray(payload?.quickReplies) ? { quickReplies: payload.quickReplies } : {}),
+            ...(payload?.step ? { step: payload.step } : {}),
+          };
+        });
+        if (targetMode === 'chat') {
+          historyRef.current = restored
+            .filter((item): item is ChatMessage & { role: 'user' | 'assistant' } =>
+              item.role === 'user' || item.role === 'assistant',
+            )
+            .slice(-10)
+            .map((item) => ({
+              role: item.role === 'user' ? 'user' : 'model',
+              text: item.text,
+            }));
+        } else {
+          const latestProg = [...restored].reverse().find((item) => item.program);
+          currentProgramRef.current = latestProg?.program ?? null;
+          const latestStep = [...restored].reverse().find((item) => item.step && !item.program);
+          interviewStepRef.current = latestStep?.step ? Math.max(0, latestStep.step.current - 1) : 0;
+        }
+        return restored;
+      } catch {
+        return [];
+      }
+    },
+    [db],
+  );
 
   const refreshSettings = useCallback(async () => {
     const current = await readGeminiSettings(db);
@@ -157,10 +249,33 @@ export default function CoachScreen() {
   }, [paramExerciseId, paramPrompt]);
 
   useEffect(() => {
+    if (!loaded || !hasAiAccess) return;
+    let active = true;
+    void loadMessagesForMode('chat').then((restored) => {
+      if (active) setMessages(restored);
+    });
     return () => {
+      active = false;
+    };
+  }, [hasAiAccess, loadMessagesForMode, loaded]);
+
+  useEffect(() => {
+    if (!usingCloudProxy) return;
+    let active = true;
+    void fetchCloudAiQuota().then((quota) => {
+      if (active && quota) setCloudQuota(quota);
+    });
+    return () => {
+      active = false;
+    };
+  }, [usingCloudProxy]);
+
+  useEffect(() => {
+    return () => {
+      clearStreamTimer();
       abortRef.current?.abort();
     };
-  }, []);
+  }, [clearStreamTimer]);
 
   const syncResolvedModel = useCallback(
     async (resolvedModel: string, activeKey: string) => {
@@ -183,10 +298,13 @@ export default function CoachScreen() {
     ) => {
       const activeKey = options.overrideKey ?? apiKey;
       const activeModel = options.overrideModel ?? model;
-      if (!activeKey) return;
+      const useCloud = !activeKey && Boolean(cloudUser);
+      if (!activeKey && !useCloud) return;
 
       if (options.showUserBubble && userRequestText.trim()) {
-        setMessages((prev) => [...prev, { id: makeMessageId('u'), role: 'user', text: userRequestText }]);
+        const userMsg: ChatMessage = { id: makeMessageId('u'), role: 'user', text: userRequestText };
+        setMessages((prev) => [...prev, userMsg]);
+        persistMessage('program', userMsg);
       }
       setInput('');
       setSending(true);
@@ -210,52 +328,62 @@ export default function CoachScreen() {
             ? `${summarizeProgramForRevision(currentProgramRef.current)}\n\nKullanıcının değişiklik isteği: ${userRequestText}\nTüm programı güncelleyerek status: "program" ile döndür.`
             : buildProgramPromptFromAnswers(interviewAnswersRef.current, userRequestText);
 
-        const reply = await createGeminiInteraction({
-          apiKey: activeKey,
-          model: activeModel,
-          cachedModels,
-          thinkingMode: 'off',
-          maxOutputTokens: 2048,
-          input: promptInput,
-          systemInstruction,
-          responseFormat: PROGRAM_INTERVIEW_RESPONSE_FORMAT,
-          signal: controller.signal,
-        });
+        let replyText: string;
+        if (useCloud) {
+          const cloudReply = await callCloudAiCoach({
+            mode: 'program',
+            input: promptInput,
+            systemInstruction,
+            responseFormat: PROGRAM_INTERVIEW_RESPONSE_FORMAT,
+            model: activeModel,
+          });
+          replyText = cloudReply.text;
+          if (cloudReply.quota) setCloudQuota(cloudReply.quota);
+        } else {
+          const reply = await createGeminiInteraction({
+            apiKey: activeKey,
+            model: activeModel,
+            cachedModels,
+            thinkingMode: 'off',
+            maxOutputTokens: 2048,
+            input: promptInput,
+            systemInstruction,
+            responseFormat: PROGRAM_INTERVIEW_RESPONSE_FORMAT,
+            signal: controller.signal,
+          });
+          await syncResolvedModel(reply.model, activeKey);
+          replyText = reply.text;
+        }
 
-        await syncResolvedModel(reply.model, activeKey);
-
-        const parsed = parseProgramInterviewTurn(reply.text);
+        const parsed = parseProgramInterviewTurn(replyText);
         if (parsed.status === 'program') {
           currentProgramRef.current = parsed.program;
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: makeMessageId('a'),
-              role: 'assistant',
-              text: parsed.message,
-              program: parsed.program,
-              quickReplies: parsed.quickReplies,
-            },
-          ]);
+          const progMsg: ChatMessage = {
+            id: makeMessageId('a'),
+            role: 'assistant',
+            text: parsed.message,
+            program: parsed.program,
+            quickReplies: parsed.quickReplies,
+          };
+          setMessages((prev) => [...prev, progMsg]);
+          persistMessage('program', progMsg);
         } else {
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: makeMessageId('a'),
-              role: 'assistant',
-              text: parsed.message,
-              quickReplies: parsed.quickReplies,
-              step: { current: parsed.step, total: parsed.totalSteps },
-            },
-          ]);
+          const questionMsg: ChatMessage = {
+            id: makeMessageId('a'),
+            role: 'assistant',
+            text: parsed.message,
+            quickReplies: parsed.quickReplies,
+            step: { current: parsed.step, total: parsed.totalSteps },
+          };
+          setMessages((prev) => [...prev, questionMsg]);
+          persistMessage('program', questionMsg);
         }
         scrollToBottom();
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Program hazırlanamadı.';
-        setMessages((prev) => [
-          ...prev,
-          { id: makeMessageId('e'), role: 'error', text: message, retryText: userRequestText },
-        ]);
+        const errMsg: ChatMessage = { id: makeMessageId('e'), role: 'error', text: message, retryText: userRequestText };
+        setMessages((prev) => [...prev, errMsg]);
+        persistMessage('program', errMsg);
         scrollToBottom();
       } finally {
         if (abortRef.current === controller) {
@@ -265,7 +393,7 @@ export default function CoachScreen() {
         setStreamingStarted(false);
       }
     },
-    [apiKey, cachedModels, db, includeUserData, makeMessageId, model, scrollToBottom, syncResolvedModel],
+    [apiKey, cachedModels, cloudUser, db, includeUserData, makeMessageId, model, persistMessage, scrollToBottom, setCloudQuota, setInput, setMessages, syncResolvedModel],
   );
 
   const showLocalInterviewStep = useCallback(
@@ -273,51 +401,62 @@ export default function CoachScreen() {
       const step = PROGRAM_INTERVIEW_STEPS[stepIndex];
       if (!step) return;
       interviewStepRef.current = stepIndex;
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: makeMessageId('a'),
-          role: 'assistant',
-          text: step.question,
-          quickReplies: [...step.quickReplies],
-          step: { current: stepIndex + 1, total: PROGRAM_INTERVIEW_STEPS.length },
-        },
-      ]);
+      const msg: ChatMessage = {
+        id: makeMessageId('a'),
+        role: 'assistant',
+        text: step.question,
+        quickReplies: [...step.quickReplies],
+        step: { current: stepIndex + 1, total: PROGRAM_INTERVIEW_STEPS.length },
+      };
+      setMessages((prev) => [...prev, msg]);
+      persistMessage('program', msg);
       scrollToBottom();
     },
-    [makeMessageId, scrollToBottom],
+    [makeMessageId, persistMessage, scrollToBottom, setMessages],
   );
 
-  const startProgramInterview = useCallback(() => {
-    abortRef.current?.abort();
-    historyRef.current = [];
-    interviewAnswersRef.current = {};
-    interviewStepRef.current = 0;
-    currentProgramRef.current = null;
-    setSending(false);
-    setStreamingStarted(false);
-    setMode('program');
-    setInput('');
-    const firstStep = PROGRAM_INTERVIEW_STEPS[0];
-    setMessages([
-      {
+  const startProgramInterview = useCallback(
+    (resetStorage = true) => {
+      clearStreamTimer();
+      abortRef.current?.abort();
+      historyRef.current = [];
+      interviewAnswersRef.current = {};
+      interviewStepRef.current = 0;
+      currentProgramRef.current = null;
+      setSending(false);
+      setStreamingStarted(false);
+      setMode('program');
+      setInput('');
+      const firstStep = PROGRAM_INTERVIEW_STEPS[0];
+      const firstMsg: ChatMessage = {
         id: makeMessageId('a'),
         role: 'assistant',
         text: firstStep.question,
         quickReplies: [...firstStep.quickReplies],
         step: { current: 1, total: PROGRAM_INTERVIEW_STEPS.length },
-      },
-    ]);
-  }, [makeMessageId]);
+      };
+      setMessages([firstMsg]);
+      if (resetStorage) {
+        void clearCoachMessages(db, 'program')
+          .then(() => {
+            persistMessage('program', firstMsg);
+          })
+          .catch(() => {});
+      } else {
+        persistMessage('program', firstMsg);
+      }
+    },
+    [clearStreamTimer, db, makeMessageId, persistMessage, setInput, setMessages],
+  );
 
   useEffect(() => {
-    if (paramMode !== 'program' || !loaded || !apiKey || handledModeStartRef.current) return;
+    if (paramMode !== 'program' || !loaded || !hasAiAccess || handledModeStartRef.current) return;
     handledModeStartRef.current = true;
     const timer = setTimeout(() => {
       startProgramInterview();
     }, 0);
     return () => clearTimeout(timer);
-  }, [apiKey, loaded, paramMode, startProgramInterview]);
+  }, [hasAiAccess, loaded, paramMode, startProgramInterview]);
 
   const handleQuickSetup = async () => {
     const trimmed = setupKey.trim();
@@ -350,34 +489,41 @@ export default function CoachScreen() {
   };
 
   const handleResetChat = () => {
+    clearStreamTimer();
     abortRef.current?.abort();
     historyRef.current = [];
     setSending(false);
     setStreamingStarted(false);
     if (mode === 'program') {
-      startProgramInterview();
+      startProgramInterview(true);
     } else {
       setMessages([]);
+      void clearCoachMessages(db, 'chat').catch(() => {});
     }
   };
 
   const switchMode = (nextMode: CoachMode) => {
     if (nextMode === mode) return;
+    clearStreamTimer();
     abortRef.current?.abort();
     historyRef.current = [];
     setSending(false);
     setStreamingStarted(false);
     setInput('');
-    if (nextMode === 'program') {
-      startProgramInterview();
-    } else {
-      setMode('chat');
-      setMessages([]);
-    }
+    setMode(nextMode);
+    void loadMessagesForMode(nextMode).then((restored) => {
+      if (nextMode === 'program' && restored.length === 0) {
+        startProgramInterview(false);
+      } else {
+        setMessages(restored);
+      }
+    });
   };
 
   const handleProgramUserInput = (rawText: string) => {
-    setMessages((prev) => [...prev, { id: makeMessageId('u'), role: 'user', text: rawText }]);
+    const userMsg: ChatMessage = { id: makeMessageId('u'), role: 'user', text: rawText };
+    setMessages((prev) => [...prev, userMsg]);
+    persistMessage('program', userMsg);
     setInput('');
     scrollToBottom();
 
@@ -405,7 +551,7 @@ export default function CoachScreen() {
 
   const sendMessage = async (rawText?: string) => {
     const text = (rawText ?? input).trim();
-    if (!text || sending || !apiKey) return;
+    if (!text || sending || !hasAiAccess) return;
 
     if (mode === 'program') {
       handleProgramUserInput(text);
@@ -421,66 +567,103 @@ export default function CoachScreen() {
     let streamedAny = false;
 
     setMessages((prev) => [...prev, userMessage]);
+    persistMessage('chat', userMessage);
     setInput('');
     setSending(true);
     setStreamingStarted(false);
+    streamBufferRef.current = '';
+    clearStreamTimer();
     scrollToBottom();
 
     const controller = new AbortController();
     abortRef.current = controller;
+
+    const flushStream = () => {
+      streamTimerRef.current = null;
+      const snapshot = streamBufferRef.current;
+      if (!snapshot) return;
+      if (!streamedAny) {
+        streamedAny = true;
+        setStreamingStarted(true);
+        setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', text: snapshot }]);
+      } else {
+        setMessages((prev) =>
+          prev.map((item) => (item.id === assistantId ? { ...item, text: snapshot } : item)),
+        );
+      }
+      scrollToBottom(true);
+    };
 
     try {
       const systemInstruction = await buildCoachSystemInstruction(db, {
         includeUserData,
         exerciseId: focusExerciseId,
       });
-      const reply = await createGeminiInteraction({
-        apiKey,
-        model,
-        cachedModels,
-        thinkingMode: 'off',
-        maxOutputTokens: 700,
-        input: text,
-        history: historyRef.current.slice(-10),
-        systemInstruction,
-        signal: controller.signal,
-        onChunk: (accumulated) => {
-          if (!accumulated) return;
-          if (!streamedAny) {
-            streamedAny = true;
-            setStreamingStarted(true);
-            setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', text: accumulated }]);
-          } else {
-            setMessages((prev) =>
-              prev.map((item) => (item.id === assistantId ? { ...item, text: accumulated } : item)),
-            );
-          }
-          scrollToBottom(true);
-        },
-      });
-      await syncResolvedModel(reply.model, apiKey);
+      let replyText: string;
+      if (usingCloudProxy) {
+        const cloudReply = await callCloudAiCoach({
+          mode: 'chat',
+          input: text,
+          history: historyRef.current.slice(-10),
+          systemInstruction,
+          model,
+        });
+        replyText = cloudReply.text;
+        if (cloudReply.quota) setCloudQuota(cloudReply.quota);
+      } else {
+        const reply = await createGeminiInteraction({
+          apiKey,
+          model,
+          cachedModels,
+          thinkingMode: 'off',
+          maxOutputTokens: 700,
+          input: text,
+          history: historyRef.current.slice(-10),
+          systemInstruction,
+          signal: controller.signal,
+          onChunk: (accumulated) => {
+            if (!accumulated) return;
+            streamBufferRef.current = accumulated;
+            if (!streamedAny) {
+              flushStream();
+            } else if (streamTimerRef.current === null) {
+              streamTimerRef.current = setTimeout(flushStream, 60);
+            }
+          },
+        });
+        clearStreamTimer();
+        await syncResolvedModel(reply.model, apiKey);
+        replyText = reply.text;
+      }
+      clearStreamTimer();
       historyRef.current = [
         ...historyRef.current,
         { role: 'user' as const, text },
-        { role: 'model' as const, text: reply.text },
+        { role: 'model' as const, text: replyText },
       ].slice(-10);
 
+      const finalMsg: ChatMessage = { id: assistantId, role: 'assistant', text: replyText };
       if (streamedAny) {
         setMessages((prev) =>
-          prev.map((item) => (item.id === assistantId ? { ...item, text: reply.text } : item)),
+          prev.map((item) => (item.id === assistantId ? finalMsg : item)),
         );
       } else {
-        setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', text: reply.text }]);
+        setMessages((prev) => [...prev, finalMsg]);
       }
+      persistMessage('chat', finalMsg);
       scrollToBottom();
     } catch (error) {
+      clearStreamTimer();
       const message = error instanceof Error ? error.message : 'Yanıt alınamadı.';
+      const errMsg: ChatMessage = { id: makeMessageId('e'), role: 'error', text: message, retryText: text };
       setMessages((prev) => {
         const cleaned = streamedAny ? prev.filter((item) => item.id !== assistantId) : prev;
-        return [...cleaned, { id: makeMessageId('e'), role: 'error', text: message, retryText: text }];
+        return [...cleaned, errMsg];
       });
+      persistMessage('chat', errMsg);
       scrollToBottom();
     } finally {
+      clearStreamTimer();
       if (abortRef.current === controller) {
         abortRef.current = null;
       }
@@ -503,17 +686,32 @@ export default function CoachScreen() {
     );
   }
 
-  if (!apiKey) {
+  if (!hasAiAccess) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
         <ScrollView contentContainerStyle={styles.setupContent} keyboardShouldPersistTaps="handled">
           <Text style={styles.eyebrow}>YAPAY ZEKA ANTRENMAN KOÇU</Text>
-          <Text style={styles.title}>Gemini&apos;yi bağla</Text>
+          <Text style={styles.title}>AI Koç&apos;u aç</Text>
           <Text style={styles.subtitle}>
-            Kendi ücretsiz Google Gemini API anahtarını ekleyerek sana sorular sorup kişisel antrenman programı oluşturan koçunu aktif et.
+            API anahtarı gerekmeden ücretsiz bulut hesabınla hemen başla (günde 20 sohbet · 3 program) veya gelişmiş kullanıcılar için kendi Gemini API anahtarını bağla.
           </Text>
 
           <View style={styles.setupCard}>
+            <Text style={styles.stepTitle}>Önerilen · Ücretsiz Bulut Hesabı</Text>
+            <Text style={styles.stepDesc}>
+              Ayarlar ekranından birkaç saniyede bulut hesabına giriş yap; tüm programların cihazlar arasında eşitlensin ve AI Koç anahtar istemeden çalışsın.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/settings')}
+              style={styles.primaryButton}
+            >
+              <Text style={styles.primaryButtonText}>Ayarlar&apos;dan bulut hesabı aç</Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.setupCard}>
+            <Text style={styles.stepTitle}>Gelişmiş · Kendi Gemini API Anahtarın (BYOK)</Text>
             <View style={styles.stepRow}>
               <View style={styles.stepBadge}><Text style={styles.stepBadgeText}>1</Text></View>
               <View style={styles.stepCopy}>
@@ -600,7 +798,7 @@ export default function CoachScreen() {
                   <Text style={styles.headerChipText}>{mode === 'program' ? 'Baştan başla' : 'Yeni sohbet'}</Text>
                 </Pressable>
               ) : null}
-              <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} style={styles.headerChip}>
+              <Pressable accessibilityLabel="Ayarlar" accessibilityRole="button" onPress={() => router.push('/settings')} style={styles.headerChip}>
                 <Text style={styles.headerChipText}>⚙</Text>
               </Pressable>
             </View>
@@ -637,6 +835,14 @@ export default function CoachScreen() {
               </Text>
             </Pressable>
 
+            {usingCloudProxy && cloudQuota ? (
+              <View style={styles.stepPill}>
+                <Text style={styles.stepPillText}>
+                  Kalan hak: {Math.max(0, cloudQuota.chatLimit - cloudQuota.chatUsed)}/{cloudQuota.chatLimit} sohbet · {Math.max(0, cloudQuota.programLimit - cloudQuota.programUsed)}/{cloudQuota.programLimit} program
+                </Text>
+              </View>
+            ) : null}
+
             {mode === 'program' && lastAssistantMessage?.step && !lastAssistantMessage.program ? (
               <View style={styles.stepPill}>
                 <Text style={styles.stepPillText}>
@@ -661,127 +867,130 @@ export default function CoachScreen() {
           </View>
         </View>
 
-        <ScrollView
-          ref={scrollRef}
+        <FlatList
+          ref={listRef}
+          data={messages}
+          keyExtractor={(item) => item.id}
           contentContainerStyle={styles.messagesContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-        >
-          {messages.length === 0 && !sending ? (
-            <View style={styles.welcomeBox}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => switchMode('program')}
-                style={styles.programCta}
-              >
-                <View style={styles.programCtaMark}><Text style={styles.programCtaMarkText}>✦</Text></View>
-                <View style={styles.programCtaCopy}>
-                  <Text style={styles.programCtaTitle}>Sorular sorarak bana program hazırla</Text>
-                  <Text style={styles.programCtaBody}>Hedefini, ekipmanını ve günlerini sorup doğrudan Programlarım&apos;a kaydeder.</Text>
-                </View>
-                <Text style={styles.promptArrow}>›</Text>
-              </Pressable>
+          ListEmptyComponent={
+            !sending ? (
+              <View style={styles.welcomeBox}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => switchMode('program')}
+                  style={styles.programCta}
+                >
+                  <View style={styles.programCtaMark}><Text style={styles.programCtaMarkText}>✦</Text></View>
+                  <View style={styles.programCtaCopy}>
+                    <Text style={styles.programCtaTitle}>Sorular sorarak bana program hazırla</Text>
+                    <Text style={styles.programCtaBody}>Hedefini, ekipmanını ve günlerini sorup doğrudan Programlarım&apos;a kaydeder.</Text>
+                  </View>
+                  <Text style={styles.promptArrow}>›</Text>
+                </Pressable>
 
-              <Text style={styles.welcomeTitle}>Veya serbestçe sor</Text>
-              <View style={styles.promptList}>
-                {QUICK_PROMPTS.map((prompt) => (
-                  <Pressable
-                    key={prompt}
-                    accessibilityRole="button"
-                    disabled={sending}
-                    onPress={() => void sendMessage(prompt)}
-                    style={styles.promptCard}
-                  >
-                    <Text style={styles.promptText}>{prompt}</Text>
-                    <Text style={styles.promptArrow}>↗</Text>
-                  </Pressable>
-                ))}
+                <Text style={styles.welcomeTitle}>Veya serbestçe sor</Text>
+                <View style={styles.promptList}>
+                  {QUICK_PROMPTS.map((prompt) => (
+                    <Pressable
+                      key={prompt}
+                      accessibilityRole="button"
+                      disabled={sending}
+                      onPress={() => void sendMessage(prompt)}
+                      style={styles.promptCard}
+                    >
+                      <Text style={styles.promptText}>{prompt}</Text>
+                      <Text style={styles.promptArrow}>↗</Text>
+                    </Pressable>
+                  ))}
+                </View>
               </View>
-            </View>
-          ) : (
-            messages.map((message, index) => {
-              const isLatest = index === messages.length - 1;
-              return (
-                <View key={message.id} style={styles.messageGroup}>
-                  <View
+            ) : undefined
+          }
+          renderItem={({ item: message, index }) => {
+            const isLatest = index === messages.length - 1;
+            return (
+              <View style={styles.messageGroup}>
+                <View
+                  style={[
+                    styles.bubble,
+                    message.role === 'user'
+                      ? styles.userBubble
+                      : message.role === 'error'
+                        ? styles.errorBubble
+                        : styles.assistantBubble,
+                  ]}
+                >
+                  {message.role === 'assistant' ? (
+                    <Text style={styles.bubbleLabel}>
+                      {mode === 'program' ? 'FORMA PROGRAM KOÇU' : 'FORMA KOÇ'}
+                    </Text>
+                  ) : message.role === 'error' ? (
+                    <Text style={styles.errorLabel}>HATA</Text>
+                  ) : null}
+                  <Text
+                    selectable
                     style={[
-                      styles.bubble,
-                      message.role === 'user'
-                        ? styles.userBubble
-                        : message.role === 'error'
-                          ? styles.errorBubble
-                          : styles.assistantBubble,
+                      styles.bubbleText,
+                      message.role === 'user' && styles.userBubbleText,
+                      message.role === 'error' && styles.errorBubbleText,
                     ]}
                   >
-                    {message.role === 'assistant' ? (
-                      <Text style={styles.bubbleLabel}>
-                        {mode === 'program' ? 'FORMA PROGRAM KOÇU' : 'FORMA KOÇ'}
-                      </Text>
-                    ) : message.role === 'error' ? (
-                      <Text style={styles.errorLabel}>HATA</Text>
-                    ) : null}
-                    <Text
-                      selectable
-                      style={[
-                        styles.bubbleText,
-                        message.role === 'user' && styles.userBubbleText,
-                        message.role === 'error' && styles.errorBubbleText,
-                      ]}
+                    {message.text}
+                  </Text>
+                  {message.role === 'error' && isLatest && !sending ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        const retryValue = message.retryText ?? '';
+                        setMessages((prev) => prev.filter((item) => item.id !== message.id));
+                        if (mode === 'program') {
+                          void generateOrReviseProgram(retryValue, {
+                            showUserBubble: false,
+                            isRevision: Boolean(currentProgramRef.current),
+                          });
+                        } else if (retryValue) {
+                          void sendMessage(retryValue);
+                        }
+                      }}
+                      style={styles.retryButton}
                     >
-                      {message.text}
-                    </Text>
-                    {message.role === 'error' && isLatest && !sending ? (
-                      <Pressable
-                        accessibilityRole="button"
-                        onPress={() => {
-                          const retryValue = message.retryText ?? '';
-                          setMessages((prev) => prev.filter((item) => item.id !== message.id));
-                          if (mode === 'program') {
-                            void generateOrReviseProgram(retryValue, {
-                              showUserBubble: false,
-                              isRevision: Boolean(currentProgramRef.current),
-                            });
-                          } else if (retryValue) {
-                            void sendMessage(retryValue);
-                          }
-                        }}
-                        style={styles.retryButton}
-                      >
-                        <Text style={styles.retryButtonText}>↻ Tekrar dene</Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
-
-                  {message.program ? <AiProgramCard program={message.program} /> : null}
-
-                  {isLatest && !sending && message.quickReplies && message.quickReplies.length > 0 ? (
-                    <View style={styles.quickRepliesWrap}>
-                      {message.quickReplies.map((replyOption) => (
-                        <Pressable
-                          key={replyOption}
-                          accessibilityRole="button"
-                          onPress={() => void sendMessage(replyOption)}
-                          style={styles.quickReplyChip}
-                        >
-                          <Text style={styles.quickReplyText}>{replyOption}</Text>
-                        </Pressable>
-                      ))}
-                    </View>
+                      <Text style={styles.retryButtonText}>↻ Tekrar dene</Text>
+                    </Pressable>
                   ) : null}
                 </View>
-              );
-            })
-          )}
 
-          {sending && !streamingStarted ? (
-            <View style={[styles.bubble, styles.assistantBubble, styles.thinkingBubble]}>
-              <ActivityIndicator color={colors.accent} size="small" />
-              <Text style={styles.thinkingText}>
-                {mode === 'program' ? 'Kişisel programın hazırlanıyor…' : 'Koç yanıtlıyor…'}
-              </Text>
-            </View>
-          ) : null}
-        </ScrollView>
+                {message.program ? <AiProgramCard program={message.program} /> : null}
+
+                {isLatest && !sending && message.quickReplies && message.quickReplies.length > 0 ? (
+                  <View style={styles.quickRepliesWrap}>
+                    {message.quickReplies.map((replyOption) => (
+                      <Pressable
+                        key={replyOption}
+                        accessibilityRole="button"
+                        onPress={() => void sendMessage(replyOption)}
+                        style={styles.quickReplyChip}
+                      >
+                        <Text style={styles.quickReplyText}>{replyOption}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            );
+          }}
+          ListFooterComponent={
+            sending && !streamingStarted ? (
+              <View style={[styles.bubble, styles.assistantBubble, styles.thinkingBubble]}>
+                <ActivityIndicator color={colors.accent} size="small" />
+                <Text style={styles.thinkingText}>
+                  {mode === 'program' ? 'Kişisel programın hazırlanıyor…' : 'Koç yanıtlıyor…'}
+                </Text>
+              </View>
+            ) : undefined
+          }
+        />
 
         <View style={styles.composerWrap}>
           <View style={styles.composer}>
@@ -799,15 +1008,26 @@ export default function CoachScreen() {
               style={styles.composerInput}
               value={input}
             />
-            <Pressable
-              accessibilityLabel="Gönder"
-              accessibilityRole="button"
-              disabled={sending || !input.trim()}
-              onPress={() => void sendMessage()}
-              style={[styles.sendButton, (sending || !input.trim()) && styles.disabled]}
-            >
-              <Text style={styles.sendButtonText}>↑</Text>
-            </Pressable>
+            {sending ? (
+              <Pressable
+                accessibilityLabel="Yanıtı durdur"
+                accessibilityRole="button"
+                onPress={() => abortRef.current?.abort()}
+                style={styles.stopButton}
+              >
+                <Text style={styles.stopButtonText}>■</Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                accessibilityLabel="Gönder"
+                accessibilityRole="button"
+                disabled={!input.trim()}
+                onPress={() => void sendMessage()}
+                style={[styles.sendButton, !input.trim() && styles.disabled]}
+              >
+                <Text style={styles.sendButtonText}>↑</Text>
+              </Pressable>
+            )}
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -919,4 +1139,6 @@ const styles = StyleSheet.create({
   composerInput: { color: colors.ink, flex: 1, fontSize: 14, maxHeight: 120, minHeight: 40, paddingHorizontal: 10, paddingVertical: 8 },
   sendButton: { alignItems: 'center', backgroundColor: colors.accent, borderRadius: radius.pill, height: 40, justifyContent: 'center', width: 40 },
   sendButtonText: { color: colors.background, fontSize: 18, fontWeight: '900' },
+  stopButton: { alignItems: 'center', backgroundColor: colors.danger, borderRadius: radius.pill, height: 40, justifyContent: 'center', width: 40 },
+  stopButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
 });

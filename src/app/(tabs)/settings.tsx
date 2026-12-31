@@ -1,11 +1,13 @@
-import { Link, router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Constants from 'expo-constants';
+import { Link, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { exportCurrentBackup } from '@/auth/auth';
-import { exportBackupToFile, makeBackupFilename, pickBackupFileText } from '@/auth/backupFile';
+import { exportBackupToFile, makeBackupFilename } from '@/auth/backupFile';
 import { useAuth } from '@/auth/provider';
+import { useBackupImport, type RestoreBackupResult } from '@/auth/useBackupImport';
 import { testGeminiConnection } from '@/ai/gemini';
 import {
   clearGeminiApiKey,
@@ -17,6 +19,13 @@ import {
   type GeminiModelOption,
 } from '@/ai/settings';
 import { SCIENCE_REFERENCES } from '@/data/fitnessScience';
+import {
+  clearOfflineVideoCache,
+  downloadAllOfflineVideos,
+  getOfflineVideoStats,
+  type OfflineDownloadProgress,
+  type OfflineVideoStats,
+} from '@/data/videoCache';
 import { useSQLiteContext } from '@/db/provider';
 import { colors, radius } from '@/theme';
 
@@ -43,9 +52,31 @@ function initialsOf(fullName: string): string {
 
 export default function SettingsScreen() {
   const db = useSQLiteContext();
-  const { account, counts, refresh: refreshAuth, updateProfile, changePassword, signOut, restoreBackup } = useAuth();
+  const {
+    account,
+    counts,
+    cloudUser,
+    cloudSyncing,
+    lastSyncedAt,
+    refresh: refreshAuth,
+    updateProfile,
+    changePassword,
+    signOut,
+    restoreBackup,
+    cloudSignUp,
+    cloudSignIn,
+    cloudSignOut,
+    cloudResetPassword,
+    syncNow,
+  } = useAuth();
+  const [cloudTab, setCloudTab] = useState<'signin' | 'signup'>('signin');
+  const [cloudName, setCloudName] = useState('');
+  const [cloudEmail, setCloudEmail] = useState('');
+  const [cloudPassword, setCloudPassword] = useState('');
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [cloudNotice, setCloudNotice] = useState<StatusNotice>(null);
   const [accountNotice, setAccountNotice] = useState<StatusNotice>(null);
-  const [accountBusy, setAccountBusy] = useState(false);
+  const [accountBusyState, setAccountBusy] = useState(false);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [profileName, setProfileName] = useState('');
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -64,6 +95,17 @@ export default function SettingsScreen() {
   const [testing, setTesting] = useState(false);
   const [notice, setNotice] = useState<StatusNotice>(null);
 
+  const [videoStats, setVideoStats] = useState<OfflineVideoStats | null>(null);
+  const [videoDownloading, setVideoDownloading] = useState(false);
+  const [videoProgress, setVideoProgress] = useState<OfflineDownloadProgress | null>(null);
+  const [videoNotice, setVideoNotice] = useState<StatusNotice>(null);
+  const videoAbortRef = useRef<AbortController | null>(null);
+
+  const refreshVideoStats = useCallback(async () => {
+    const stats = await getOfflineVideoStats();
+    setVideoStats(stats);
+  }, []);
+
   const loadSettings = useCallback(async () => {
     const current = await readGeminiSettings(db);
     setApiKey(current.apiKey);
@@ -76,8 +118,50 @@ export default function SettingsScreen() {
     useCallback(() => {
       void loadSettings();
       void refreshAuth();
-    }, [loadSettings, refreshAuth]),
+      void refreshVideoStats();
+    }, [loadSettings, refreshAuth, refreshVideoStats]),
   );
+
+  const handleDownloadOfflineVideos = async () => {
+    if (videoDownloading) return;
+    const controller = new AbortController();
+    videoAbortRef.current = controller;
+    setVideoDownloading(true);
+    setVideoNotice(null);
+    try {
+      const result = await downloadAllOfflineVideos({
+        signal: controller.signal,
+        concurrency: 4,
+        onProgress: (progress) => setVideoProgress(progress),
+      });
+      await refreshVideoStats();
+      if (result.aborted) {
+        setVideoNotice({ kind: 'ok', message: `İndirme durduruldu (${result.done}/${result.total} video cihazda).` });
+      } else if (result.failed > 0) {
+        setVideoNotice({
+          kind: 'error',
+          message: `${result.done}/${result.total} video indirildi, ${result.failed} video alınamadı. İnternet bağlantını kontrol edip tekrar dene.`,
+        });
+      } else {
+        setVideoNotice({ kind: 'ok', message: `Tüm ${result.total} egzersiz videosu çevrimdışı kullanım için indirildi.` });
+      }
+    } finally {
+      videoAbortRef.current = null;
+      setVideoDownloading(false);
+    }
+  };
+
+  const handleStopOfflineVideos = () => {
+    videoAbortRef.current?.abort();
+  };
+
+  const handleClearOfflineVideos = async () => {
+    setVideoNotice(null);
+    await clearOfflineVideoCache();
+    setVideoProgress(null);
+    await refreshVideoStats();
+    setVideoNotice({ kind: 'ok', message: 'İndirilen video önbelleği temizlendi.' });
+  };
 
   const handleSaveProfile = async () => {
     setAccountBusy(true);
@@ -140,55 +224,55 @@ export default function SettingsScreen() {
     }
   };
 
-  const handleImportBackupFile = async () => {
-    setAccountBusy(true);
-    setAccountNotice(null);
-    try {
-      const raw = await pickBackupFileText();
-      if (!raw) {
-        setAccountBusy(false);
-        return;
+  const hasWorkspaceData =
+    counts.programs > 0 || counts.sessions > 0 || counts.favorites > 0 || counts.notes > 0;
+
+  const handleImportSuccess = useCallback(
+    async (result: RestoreBackupResult, source: 'file' | 'paste') => {
+      if (source === 'paste') {
+        setPasteText('');
+        setPasteOpen(false);
       }
-      const result = await restoreBackup(raw);
       await loadSettings();
+      const label = result.restoredAccount?.email ?? result.backupProfile?.email;
       setAccountNotice({
         kind: 'ok',
-        message: result.restoredAccount
-          ? `Yedek geri yüklendi (${result.restoredAccount.email}): ${result.counts.programs} program, ${result.counts.sessions} antrenman.`
+        message: label
+          ? `Yedek geri yüklendi (${label}): ${result.counts.programs} program, ${result.counts.sessions} antrenman.`
           : `Yedek geri yüklendi: ${result.counts.programs} program, ${result.counts.sessions} antrenman.`,
       });
-    } catch (error) {
-      setAccountNotice({
-        kind: 'error',
-        message: error instanceof Error ? error.message : 'Yedek dosyası geri yüklenemedi.',
-      });
-    } finally {
-      setAccountBusy(false);
-    }
+    },
+    [loadSettings],
+  );
+
+  const handleImportError = useCallback((message: string) => {
+    setAccountNotice({ kind: 'error', message });
+  }, []);
+
+  const {
+    busy: importBusy,
+    pendingBackup,
+    importFromFile,
+    importFromPaste,
+    confirmPendingImport,
+    cancelPendingImport,
+  } = useBackupImport({
+    hasExistingData: hasWorkspaceData,
+    restoreBackup,
+    onSuccess: handleImportSuccess,
+    onError: handleImportError,
+  });
+
+  const accountBusy = accountBusyState || importBusy;
+
+  const handleImportBackupFile = async () => {
+    setAccountNotice(null);
+    await importFromFile();
   };
 
   const handleImportBackupPaste = async () => {
-    setAccountBusy(true);
     setAccountNotice(null);
-    try {
-      const result = await restoreBackup(pasteText);
-      setPasteText('');
-      setPasteOpen(false);
-      await loadSettings();
-      setAccountNotice({
-        kind: 'ok',
-        message: result.restoredAccount
-          ? `Yedek geri yüklendi (${result.restoredAccount.email}): ${result.counts.programs} program, ${result.counts.sessions} antrenman.`
-          : `Yedek geri yüklendi: ${result.counts.programs} program, ${result.counts.sessions} antrenman.`,
-      });
-    } catch (error) {
-      setAccountNotice({
-        kind: 'error',
-        message: error instanceof Error ? error.message : 'Yapıştırılan yedek doğrulanamadı.',
-      });
-    } finally {
-      setAccountBusy(false);
-    }
+    await importFromPaste(pasteText);
   };
 
   const handleSignOut = async () => {
@@ -196,9 +280,14 @@ export default function SettingsScreen() {
     setAccountNotice(null);
     try {
       await signOut();
-      router.replace('/auth');
+      await loadSettings();
+      setAccountNotice({
+        kind: 'ok',
+        message: 'Hesaptan çıkış yapıldı. Misafir olarak uygulamayı kullanmaya devam edebilirsin.',
+      });
     } catch {
       setAccountNotice({ kind: 'error', message: 'Çıkış yapılırken bir sorun oluştu.' });
+    } finally {
       setAccountBusy(false);
     }
   };
@@ -255,6 +344,79 @@ export default function SettingsScreen() {
     }
   };
 
+  const handleCloudAuthSubmit = async () => {
+    setCloudBusy(true);
+    setCloudNotice(null);
+    try {
+      if (cloudTab === 'signup') {
+        await cloudSignUp({ fullName: cloudName, email: cloudEmail, password: cloudPassword });
+        setCloudNotice({
+          kind: 'ok',
+          message: 'Bulut hesabın oluşturuldu. E-posta onayı açıksa gelen kutunu kontrol et; verilerin girişte eşitlenir.',
+        });
+      } else {
+        await cloudSignIn({ email: cloudEmail, password: cloudPassword });
+        setCloudNotice({ kind: 'ok', message: 'Bulut hesabına giriş yapıldı ve verilerin eşitlendi.' });
+      }
+      setCloudPassword('');
+    } catch (error) {
+      setCloudNotice({
+        kind: 'error',
+        message: error instanceof Error ? error.message : 'Bulut işlemi başarısız oldu.',
+      });
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleCloudResetPassword = async () => {
+    setCloudBusy(true);
+    setCloudNotice(null);
+    try {
+      await cloudResetPassword(cloudEmail);
+      setCloudNotice({ kind: 'ok', message: 'Şifre sıfırlama bağlantısı e-posta adresine gönderildi.' });
+    } catch (error) {
+      setCloudNotice({
+        kind: 'error',
+        message: error instanceof Error ? error.message : 'Şifre sıfırlama gönderilemedi.',
+      });
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleCloudSync = async () => {
+    setCloudBusy(true);
+    setCloudNotice(null);
+    try {
+      await syncNow();
+      setCloudNotice({ kind: 'ok', message: 'Tüm verilerin bulutla eşitlendi.' });
+    } catch (error) {
+      setCloudNotice({
+        kind: 'error',
+        message: error instanceof Error ? error.message : 'Eşitleme başarısız oldu.',
+      });
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleCloudSignOut = async () => {
+    setCloudBusy(true);
+    setCloudNotice(null);
+    try {
+      await cloudSignOut();
+      setCloudNotice({ kind: 'ok', message: 'Bulut oturumu kapatıldı. Yerel verilerin cihazında güvende.' });
+    } catch (error) {
+      setCloudNotice({
+        kind: 'error',
+        message: error instanceof Error ? error.message : 'Çıkış yapılamadı.',
+      });
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
   const handleClear = async () => {
     setSaving(true);
     setNotice(null);
@@ -284,6 +446,144 @@ export default function SettingsScreen() {
         </View>
         <Text style={styles.eyebrow}>UYGULAMA</Text>
         <Text style={styles.title}>Ayarlar</Text>
+
+        <View style={styles.aiCard}>
+          <View style={styles.aiHeader}>
+            <View style={styles.aiTitleBlock}>
+              <Text style={styles.licenseSource}>BULUT · SUPABASE SENKRONİZASYONU VE AI KOÇ</Text>
+              <Text style={styles.cardTitle}>
+                {cloudUser ? 'Bulut hesabı bağlı' : 'Ücretsiz Bulut Hesabı'}
+              </Text>
+            </View>
+            <View style={[styles.badge, cloudUser ? styles.badgeActive : styles.badgeIdle]}>
+              <Text style={[styles.badgeText, cloudUser ? styles.badgeTextActive : styles.badgeTextIdle]}>
+                {cloudUser ? (cloudSyncing ? 'Eşitleniyor' : 'Bağlı') : 'Opsiyonel'}
+              </Text>
+            </View>
+          </View>
+          {cloudUser ? (
+            <>
+              <Text style={styles.cardBody}>
+                {cloudUser.email} · API anahtarı olmadan günlük 20 AI sohbet ve 3 program hakkı + çoklu cihaz eşitlemesi aktif.
+              </Text>
+              <View style={styles.statsBar}>
+                <Text style={styles.statsText}>
+                  Son eşitleme: {lastSyncedAt ? new Date(lastSyncedAt).toLocaleString('tr-TR') : 'Henüz eşitlenmedi'}
+                </Text>
+              </View>
+              <View style={styles.actionsRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={cloudBusy || cloudSyncing}
+                  onPress={() => void handleCloudSync()}
+                  style={[styles.primaryButton, (cloudBusy || cloudSyncing) && styles.disabled]}
+                >
+                  {cloudBusy || cloudSyncing ? (
+                    <ActivityIndicator color={colors.background} size="small" />
+                  ) : (
+                    <Text style={styles.primaryButtonText}>Şimdi eşitle</Text>
+                  )}
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={cloudBusy}
+                  onPress={() => void handleCloudSignOut()}
+                  style={[styles.dangerButton, cloudBusy && styles.disabled]}
+                >
+                  <Text style={styles.dangerButtonText}>Buluttan çık</Text>
+                </Pressable>
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={styles.cardBody}>
+                İsteğe bağlı ücretsiz bulut hesabı açarak programlarını cihazlar arasında eşitleyebilir, şifreni sıfırlayabilir ve kendi API anahtarını eklemeden günlük limitli AI Koç&apos;u hemen kullanabilirsin.
+              </Text>
+              <View style={styles.actionsRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setCloudTab('signin')}
+                  style={[styles.secondaryButton, cloudTab === 'signin' && styles.cloudTabActive]}
+                >
+                  <Text style={[styles.secondaryButtonText, cloudTab === 'signin' && styles.cloudTabTextActive]}>Giriş yap</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setCloudTab('signup')}
+                  style={[styles.secondaryButton, cloudTab === 'signup' && styles.cloudTabActive]}
+                >
+                  <Text style={[styles.secondaryButtonText, cloudTab === 'signup' && styles.cloudTabTextActive]}>Hesap oluştur</Text>
+                </Pressable>
+              </View>
+              {cloudTab === 'signup' ? (
+                <TextInput
+                  accessibilityLabel="Bulut ad soyad"
+                  editable={!cloudBusy}
+                  onChangeText={setCloudName}
+                  placeholder="Ad Soyad"
+                  placeholderTextColor={colors.muted}
+                  style={styles.keyInput}
+                  value={cloudName}
+                />
+              ) : null}
+              <TextInput
+                accessibilityLabel="Bulut e-posta"
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!cloudBusy}
+                keyboardType="email-address"
+                onChangeText={setCloudEmail}
+                placeholder="ornek@posta.com"
+                placeholderTextColor={colors.muted}
+                style={styles.keyInput}
+                value={cloudEmail}
+              />
+              <TextInput
+                accessibilityLabel="Bulut şifre"
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!cloudBusy}
+                onChangeText={setCloudPassword}
+                placeholder="Şifre (en az 6 karakter)"
+                placeholderTextColor={colors.muted}
+                secureTextEntry
+                style={styles.keyInput}
+                value={cloudPassword}
+              />
+              <View style={styles.actionsRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={cloudBusy}
+                  onPress={() => void handleCloudAuthSubmit()}
+                  style={[styles.primaryButton, cloudBusy && styles.disabled]}
+                >
+                  {cloudBusy ? (
+                    <ActivityIndicator color={colors.background} size="small" />
+                  ) : (
+                    <Text style={styles.primaryButtonText}>
+                      {cloudTab === 'signup' ? 'Bulut hesabı oluştur' : 'Buluta giriş yap'}
+                    </Text>
+                  )}
+                </Pressable>
+              </View>
+              {cloudTab === 'signin' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={cloudBusy}
+                  onPress={() => void handleCloudResetPassword()}
+                  style={styles.textLinkButton}
+                >
+                  <Text style={styles.textLinkText}>Şifremi unuttum</Text>
+                </Pressable>
+              ) : null}
+            </>
+          )}
+          {cloudNotice ? (
+            <View style={[styles.noticeBox, cloudNotice.kind === 'ok' ? styles.noticeOk : styles.noticeError]}>
+              <Text style={cloudNotice.kind === 'ok' ? styles.noticeOkText : styles.noticeErrorText}>{cloudNotice.message}</Text>
+            </View>
+          ) : null}
+        </View>
 
         <View style={styles.aiCard}>
           <View style={styles.aiHeader}>
@@ -487,6 +787,33 @@ export default function SettingsScreen() {
             </View>
           ) : null}
 
+          {pendingBackup ? (
+            <View style={styles.confirmBox}>
+              <Text style={styles.confirmTitle}>Mevcut veriler üzerine yazılacak</Text>
+              <Text style={styles.confirmText}>
+                Bu cihazdaki {counts.programs} program, {counts.sessions} antrenman, {counts.favorites} favori ve {counts.notes} not silinip yedekteki ({pendingBackup.programs} program · {pendingBackup.sessions} antrenman{pendingBackup.email ? ` · ${pendingBackup.email}` : ''}) verilerle değiştirilecek.
+              </Text>
+              <View style={styles.actionsRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={accountBusy}
+                  onPress={() => void confirmPendingImport()}
+                  style={[styles.dangerButton, accountBusy && styles.disabled]}
+                >
+                  <Text style={styles.dangerButtonText}>Onayla ve geri yükle</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={accountBusy}
+                  onPress={cancelPendingImport}
+                  style={[styles.secondaryButton, accountBusy && styles.disabled]}
+                >
+                  <Text style={styles.secondaryButtonText}>Vazgeç</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+
           {accountNotice ? (
             <View style={[styles.noticeBox, accountNotice.kind === 'ok' ? styles.noticeOk : styles.noticeError]}>
               <Text style={accountNotice.kind === 'ok' ? styles.noticeOkText : styles.noticeErrorText}>
@@ -639,6 +966,78 @@ export default function SettingsScreen() {
           </View>
         </View>
 
+        <View style={styles.aiCard}>
+          <View style={styles.aiHeader}>
+            <View style={styles.aiTitleBlock}>
+              <Text style={styles.licenseSource}>MEDYA · CDN VE YEREL ÖNBELLEK</Text>
+              <Text style={styles.cardTitle}>Çevrimdışı Video Paketi</Text>
+            </View>
+            {Platform.OS !== 'web' && videoStats ? (
+              <View style={[styles.badge, videoStats.cachedCount >= videoStats.totalCount ? styles.badgeActive : styles.badgeIdle]}>
+                <Text style={[styles.badgeText, videoStats.cachedCount >= videoStats.totalCount ? styles.badgeTextActive : styles.badgeTextIdle]}>
+                  {videoStats.cachedCount}/{videoStats.totalCount}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          {Platform.OS === 'web' ? (
+            <Text style={styles.cardBody}>
+              Web sürümünde egzersiz videoları CDN üzerinden isteğe bağlı yüklenir ve tarayıcı önbelleğinde saklanır. 2-poz hareket görselleri her zaman hazırdır.
+            </Text>
+          ) : (
+            <>
+              <Text style={styles.cardBody}>
+                523 hareketin görselleri uygulamayla birlikte gelir. MP4 videolar ilk izlemede otomatik önbelleklenir; istersen tamamını Wi-Fi üzerinden önceden indirip internetsiz spor salonlarında kullanabilirsin.
+              </Text>
+              <View style={styles.statsBar}>
+                <Text style={styles.statsText}>
+                  {videoDownloading && videoProgress
+                    ? `${videoProgress.done} / ${videoProgress.total} indirildi${videoProgress.failed > 0 ? ` · ${videoProgress.failed} hata` : ''} · ${(videoProgress.cachedBytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`
+                    : `${videoStats?.cachedCount ?? 0} / ${videoStats?.totalCount ?? 523} video cihazda · ${((videoStats?.cachedBytes ?? 0) / (1024 * 1024)).toFixed(1).replace('.', ',')} MB / ~104 MB`}
+                </Text>
+              </View>
+              <View style={styles.videoProgressTrack}>
+                <View
+                  style={[
+                    styles.videoProgressFill,
+                    {
+                      width: `${Math.min(
+                        100,
+                        Math.round(
+                          (((videoDownloading && videoProgress ? videoProgress.done : videoStats?.cachedCount ?? 0) /
+                            Math.max(1, videoStats?.totalCount ?? 523)) *
+                            100),
+                        ),
+                      )}%`,
+                    },
+                  ]}
+                />
+              </View>
+              {videoNotice ? (
+                <View style={[styles.noticeBox, videoNotice.kind === 'ok' ? styles.noticeOk : styles.noticeError]}>
+                  <Text style={videoNotice.kind === 'ok' ? styles.noticeOkText : styles.noticeErrorText}>{videoNotice.message}</Text>
+                </View>
+              ) : null}
+              <View style={styles.actionsRow}>
+                {videoDownloading ? (
+                  <Pressable accessibilityRole="button" onPress={handleStopOfflineVideos} style={styles.dangerButton}>
+                    <Text style={styles.dangerButtonText}>İndirmeyi durdur</Text>
+                  </Pressable>
+                ) : (
+                  <Pressable accessibilityRole="button" onPress={() => void handleDownloadOfflineVideos()} style={styles.primaryButton}>
+                    <Text style={styles.primaryButtonText}>Tüm videoları indir (Wi-Fi)</Text>
+                  </Pressable>
+                )}
+                {!videoDownloading && (videoStats?.cachedCount ?? 0) > 0 ? (
+                  <Pressable accessibilityRole="button" onPress={() => void handleClearOfflineVideos()} style={styles.secondaryButton}>
+                    <Text style={styles.secondaryButtonText}>Önbelleği temizle</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </>
+          )}
+        </View>
+
         <View style={styles.offlineCard}>
           <Text style={styles.offlineIcon}>◉</Text>
           <View style={styles.offlineCopy}>
@@ -661,7 +1060,7 @@ export default function SettingsScreen() {
           <Text style={styles.licenseSource}>REPDB · EGZERSİZ VERİSİ</Text>
           <Text style={styles.cardTitle}>RepDB Free Tier License v1.0</Text>
           <Text style={styles.cardBody}>RepDB egzersiz verisi uygulama içinde, ticari kullanım dahil kullanılabilir. Görünür atıf gerekir. Veri seti veya türetilmiş veri seti olarak yeniden dağıtılamaz. 3D animasyonların kaynağı aşağıda ayrıca belirtilmiştir.</Text>
-          <Pressable onPress={() => void Linking.openURL(repdbLicenseUrl)} style={styles.attribution}>
+          <Pressable onPress={() => void Linking.openURL(repdbLicenseUrl)} style={styles.attribution} accessibilityRole="link">
             <Text style={styles.attributionText}>Exercise data by RepDB (repdb.co)</Text>
             <Text style={styles.external}>↗</Text>
           </Pressable>
@@ -683,7 +1082,7 @@ export default function SettingsScreen() {
 
         <View style={styles.aboutCard}>
           <Text style={styles.sectionTitle}>Uygulama bilgisi</Text>
-          <View style={styles.aboutRow}><Text style={styles.aboutLabel}>Sürüm</Text><Text style={styles.aboutValue}>1.1.0</Text></View>
+          <View style={styles.aboutRow}><Text style={styles.aboutLabel}>Sürüm</Text><Text style={styles.aboutValue}>{Constants.expoConfig?.version ?? '1.1.0'}</Text></View>
           <View style={styles.aboutRow}><Text style={styles.aboutLabel}>Veri saklama</Text><Text style={styles.aboutValue}>Bu cihazda · SQLite</Text></View>
           <View style={styles.aboutRow}><Text style={styles.aboutLabel}>Yapay Zeka</Text><Text style={styles.aboutValue}>{isConnected ? `Gemini · ${model === 'auto' ? 'Otomatik' : model}` : 'İsteğe bağlı · Kendi anahtarın'}</Text></View>
           <Text style={styles.aboutNote}>Egzersiz kataloğu ve görseller uygulamayla birlikte gelir. Programlar ve antrenman kayıtları cihazındaki yerel veritabanında tutulur.</Text>
@@ -757,6 +1156,13 @@ const styles = StyleSheet.create({
   secondaryButtonText: { color: colors.ink, fontSize: 13, fontWeight: '800' },
   dangerButton: { alignItems: 'center', backgroundColor: 'rgba(197, 78, 68, 0.22)', borderRadius: radius.control, justifyContent: 'center', minHeight: 44, paddingHorizontal: 14 },
   dangerButtonText: { color: '#FFB4AC', fontSize: 13, fontWeight: '800' },
+  confirmBox: { backgroundColor: 'rgba(197, 78, 68, 0.14)', borderColor: 'rgba(197, 78, 68, 0.45)', borderRadius: radius.control, borderWidth: 1, gap: 9, padding: 12 },
+  confirmTitle: { color: '#FFB4AC', fontSize: 12, fontWeight: '900' },
+  confirmText: { color: colors.ink, fontSize: 12, lineHeight: 17 },
+  videoProgressTrack: { backgroundColor: colors.soft, borderRadius: radius.pill, height: 7, overflow: 'hidden' },
+  videoProgressFill: { backgroundColor: colors.accent, height: 7 },
+  cloudTabActive: { backgroundColor: colors.accent },
+  cloudTabTextActive: { color: colors.background, fontWeight: '900' },
   disabled: { opacity: 0.5 },
   offlineCard: { alignItems: 'flex-start', backgroundColor: colors.dark, borderRadius: radius.card, flexDirection: 'row', gap: 12, padding: 18 },
   offlineIcon: { color: colors.accent, fontSize: 22, fontWeight: '900' },

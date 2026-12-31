@@ -55,20 +55,33 @@ export type WorkspaceSnapshot = {
   settings: { key: string; value: string }[];
 };
 
+const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
+const MAX_ARRAY_LIMITS = {
+  favorites: 2000,
+  notes: 2000,
+  programs: 500,
+  days: 2500,
+  programExercises: 15000,
+  sessions: 10000,
+  slots: 100000,
+  sets: 100000,
+  settings: 50,
+} as const;
+const MAX_NAME_LENGTH = 200;
+const MAX_NOTE_LENGTH = 5000;
+
 export type BackupAccountData = {
   id: string;
   fullName: string;
   email: string;
-  passwordHash: string;
-  passwordSalt: string;
   createdAt: string;
   updatedAt: string;
   lastLoginAt: string;
 };
 
-export type FormaBackupV1 = {
+export type FormaBackup = {
   format: 'forma-backup';
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
   exportedAt: string;
   account: BackupAccountData | null;
   workspace: WorkspaceSnapshot;
@@ -355,6 +368,9 @@ export function validateWorkspaceSnapshot(raw: unknown): WorkspaceSnapshot {
     if (!Array.isArray(raw[key])) {
       throw new Error(`Yedek dosyasında eksik veya bozuk alan bulundu: ${key}.`);
     }
+    if ((raw[key] as unknown[]).length > MAX_ARRAY_LIMITS[key]) {
+      throw new Error(`Yedek dosyasındaki ${key} kaydı izin verilen sınırı aşıyor.`);
+    }
   }
 
   const favorites = (raw.favorites as unknown[]).filter(isNonEmptyString);
@@ -363,6 +379,9 @@ export function validateWorkspaceSnapshot(raw: unknown): WorkspaceSnapshot {
     if (!isObject(item) || !isNonEmptyString(item.exerciseId) || typeof item.body !== 'string' || !isFiniteNumber(item.revision)) {
       throw new Error('Yedek dosyasında geçersiz egzersiz notu bulundu.');
     }
+    if (item.body.length > MAX_NOTE_LENGTH) {
+      throw new Error('Yedek dosyasındaki egzersiz notu çok uzun.');
+    }
     return { exerciseId: item.exerciseId, body: item.body, revision: Math.max(0, Math.floor(item.revision)) };
   });
 
@@ -370,12 +389,18 @@ export function validateWorkspaceSnapshot(raw: unknown): WorkspaceSnapshot {
     if (!isObject(item) || !isNonEmptyString(item.id) || !isNonEmptyString(item.name) || !isNonEmptyString(item.createdAt)) {
       throw new Error('Yedek dosyasında geçersiz program kaydı bulundu.');
     }
+    if (item.name.length > MAX_NAME_LENGTH) {
+      throw new Error('Yedek dosyasındaki program adı çok uzun.');
+    }
     return { id: item.id, name: item.name, createdAt: item.createdAt };
   });
 
   const days = (raw.days as unknown[]).map((item) => {
     if (!isObject(item) || !isNonEmptyString(item.id) || !isNonEmptyString(item.programId) || typeof item.name !== 'string' || !isFiniteNumber(item.position)) {
       throw new Error('Yedek dosyasında geçersiz antrenman günü bulundu.');
+    }
+    if (item.name.length > MAX_NAME_LENGTH) {
+      throw new Error('Yedek dosyasındaki gün adı çok uzun.');
     }
     return { id: item.id, programId: item.programId, name: item.name, position: Math.floor(item.position) };
   });
@@ -397,15 +422,35 @@ export function validateWorkspaceSnapshot(raw: unknown): WorkspaceSnapshot {
     if (!isNullableNumber(durationRaw)) {
       throw new Error('Yedek dosyasında geçersiz süre bilgisi bulundu.');
     }
+    const setsCount = Math.floor(item.sets);
+    const repsCount = Math.floor(item.reps);
+    const restCount = Math.floor(item.restSeconds);
+    if (setsCount < 1 || setsCount > 50) {
+      throw new Error('Yedek dosyasındaki set sayısı geçerli aralıkta değil (1–50).');
+    }
+    if (repsCount < 0 || repsCount > 1000) {
+      throw new Error('Yedek dosyasındaki tekrar sayısı geçerli aralıkta değil (0–1000).');
+    }
+    if (restCount < 0 || restCount > 3600) {
+      throw new Error('Yedek dosyasındaki dinlenme süresi geçerli aralıkta değil (0–3600 sn).');
+    }
+    let durationSeconds: number | null = null;
+    if (durationRaw !== null && durationRaw > 0) {
+      const dur = Math.floor(durationRaw);
+      if (dur > 86400) {
+        throw new Error('Yedek dosyasındaki süre bilgisi geçerli aralıkta değil.');
+      }
+      durationSeconds = dur;
+    }
     return {
       id: item.id,
       dayId: item.dayId,
       exerciseId: item.exerciseId,
-      sets: Math.max(1, Math.floor(item.sets)),
-      reps: Math.max(0, Math.floor(item.reps)),
-      restSeconds: Math.max(0, Math.floor(item.restSeconds)),
+      sets: setsCount,
+      reps: repsCount,
+      restSeconds: restCount,
       position: Math.floor(item.position),
-      durationSeconds: durationRaw !== null && durationRaw > 0 ? Math.floor(durationRaw) : null,
+      durationSeconds,
     };
   });
 
@@ -447,10 +492,14 @@ export function validateWorkspaceSnapshot(raw: unknown): WorkspaceSnapshot {
     if (!isNullableNumber(timerStartedRaw) || !isNullableNumber(measuredSecondsRaw)) {
       throw new Error('Yedek dosyasında geçersiz sayaç bilgisi bulundu.');
     }
+    const setNumber = Math.floor(item.setNumber);
+    if (setNumber < 1) {
+      throw new Error('Yedek dosyasındaki set numarası geçersiz.');
+    }
     return {
       sessionId: item.sessionId,
       programExerciseId: item.programExerciseId,
-      setNumber: Math.floor(item.setNumber),
+      setNumber,
       kind: item.kind,
       extra: item.extra ? 1 : 0,
       revision: Math.floor(item.revision),
@@ -476,14 +525,33 @@ export function validateWorkspaceSnapshot(raw: unknown): WorkspaceSnapshot {
     if (!isNullableNumber(durationRaw)) {
       throw new Error('Yedek dosyasında geçersiz set süresi bulundu.');
     }
+    const setNumber = Math.floor(item.setNumber);
+    const repsCount = Math.floor(item.reps);
+    if (setNumber < 1) {
+      throw new Error('Yedek dosyasındaki set numarası geçersiz.');
+    }
+    if (item.weight < 0 || item.weight > 2000) {
+      throw new Error('Yedek dosyasındaki ağırlık değeri geçerli aralıkta değil (0–2000 kg).');
+    }
+    if (repsCount < 0 || repsCount > 1000) {
+      throw new Error('Yedek dosyasındaki tekrar sayısı geçerli aralıkta değil (0–1000).');
+    }
+    let durationSeconds: number | null = null;
+    if (durationRaw !== null && durationRaw > 0) {
+      const dur = Math.floor(durationRaw);
+      if (dur > 86400) {
+        throw new Error('Yedek dosyasındaki set süresi geçerli aralıkta değil.');
+      }
+      durationSeconds = dur;
+    }
     return {
       id: item.id,
       sessionId: item.sessionId,
       programExerciseId: item.programExerciseId,
-      setNumber: Math.floor(item.setNumber),
+      setNumber,
       weight: item.weight,
-      reps: Math.floor(item.reps),
-      durationSeconds: durationRaw !== null && durationRaw > 0 ? Math.floor(durationRaw) : null,
+      reps: repsCount,
+      durationSeconds,
       completedAt: item.completedAt,
     };
   });
@@ -518,20 +586,20 @@ function validateBackupAccount(raw: unknown): BackupAccountData | null {
     !isNonEmptyString(raw.id) ||
     !isNonEmptyString(raw.fullName) ||
     !isNonEmptyString(raw.email) ||
-    !isNonEmptyString(raw.passwordHash) ||
-    !isNonEmptyString(raw.passwordSalt) ||
     !isNonEmptyString(raw.createdAt) ||
     !isNonEmptyString(raw.updatedAt) ||
     !isNonEmptyString(raw.lastLoginAt)
   ) {
     throw new Error('Yedek dosyasındaki hesap bilgileri geçersiz.');
   }
+  if (raw.fullName.length > MAX_NAME_LENGTH || raw.email.length > MAX_NAME_LENGTH) {
+    throw new Error('Yedek dosyasındaki hesap bilgileri çok uzun.');
+  }
+  // Güvenlik: Eski v1 yedeklerde parola hash/salt alanları olsa bile tamamen yoksayılır.
   return {
     id: raw.id,
     fullName: raw.fullName,
     email: raw.email.trim().toLowerCase(),
-    passwordHash: raw.passwordHash,
-    passwordSalt: raw.passwordSalt,
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
     lastLoginAt: raw.lastLoginAt,
@@ -541,12 +609,21 @@ function validateBackupAccount(raw: unknown): BackupAccountData | null {
 export function buildBackupPayload(
   workspace: WorkspaceSnapshot,
   account: BackupAccountData | null,
-): FormaBackupV1 {
+): FormaBackup {
   return {
     format: 'forma-backup',
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt: new Date().toISOString(),
-    account,
+    account: account
+      ? {
+          id: account.id,
+          fullName: account.fullName,
+          email: account.email,
+          createdAt: account.createdAt,
+          updatedAt: account.updatedAt,
+          lastLoginAt: account.lastLoginAt,
+        }
+      : null,
     workspace: {
       ...workspace,
       settings: workspace.settings.filter((item) => SAFE_BACKUP_SETTING_SET.has(item.key)),
@@ -562,7 +639,10 @@ export async function buildBackupJson(
   return JSON.stringify(buildBackupPayload(workspace, account), null, 2);
 }
 
-export function parseBackupJson(rawText: string): FormaBackupV1 {
+export function parseBackupJson(rawText: string): FormaBackup {
+  if (rawText.length > MAX_BACKUP_BYTES) {
+    throw new Error('Yedek dosyası çok büyük (en fazla 5 MB desteklenir).');
+  }
   const trimmed = rawText.trim();
   if (!trimmed) {
     throw new Error('Yedek dosyası veya metni boş.');
@@ -573,7 +653,11 @@ export function parseBackupJson(rawText: string): FormaBackupV1 {
   } catch {
     throw new Error('Seçilen içerik geçerli bir JSON dosyası değil.');
   }
-  if (!isObject(parsed) || parsed.format !== 'forma-backup' || parsed.schemaVersion !== 1) {
+  if (
+    !isObject(parsed) ||
+    parsed.format !== 'forma-backup' ||
+    (parsed.schemaVersion !== 1 && parsed.schemaVersion !== 2)
+  ) {
     throw new Error('Bu dosya geçerli bir FORMA yedek dosyası değil.');
   }
   if (!isNonEmptyString(parsed.exportedAt)) {
@@ -581,7 +665,7 @@ export function parseBackupJson(rawText: string): FormaBackupV1 {
   }
   return {
     format: 'forma-backup',
-    schemaVersion: 1,
+    schemaVersion: parsed.schemaVersion,
     exportedAt: parsed.exportedAt,
     account: validateBackupAccount(parsed.account),
     workspace: validateWorkspaceSnapshot(parsed.workspace),

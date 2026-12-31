@@ -6,7 +6,7 @@ import { Link, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from '@/db/provider';
 
 import { englishExerciseName } from '@/data/localization';
-import { getExerciseProgress, getProgressExercises, getWorkoutHistory, type ExerciseProgressPoint, type ProgressExerciseOption, type WorkoutHistoryItem } from '@/db/database';
+import { deleteWorkoutSession, getExerciseProgress, getProgressExercises, getWorkoutHistory, type ExerciseProgressPoint, type ProgressExerciseOption, type WorkoutHistoryItem } from '@/db/database';
 import { colors, radius } from '@/theme';
 
 const weekDays = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
@@ -23,14 +23,32 @@ export default function HistoryScreen() {
   const [exerciseOptions, setExerciseOptions] = useState<ProgressExerciseOption[]>([]);
   const [selectedExercise, setSelectedExercise] = useState('');
   const [points, setPoints] = useState<ExerciseProgressPoint[]>([]);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [error, setError] = useState('');
 
   const refresh = useCallback(async () => {
-    const [sessions, options] = await Promise.all([getWorkoutHistory(db), getProgressExercises(db)]);
-    setHistory(sessions);
-    setExerciseOptions(options);
-    setSelectedExercise((current) => options.some((option) => option.id === current) ? current : options[0]?.id ?? '');
+    try {
+      const [sessions, options] = await Promise.all([getWorkoutHistory(db), getProgressExercises(db)]);
+      setHistory(sessions);
+      setExerciseOptions(options);
+      setSelectedExercise((current) => options.some((option) => option.id === current) ? current : options[0]?.id ?? '');
+      setError('');
+    } catch {
+      setError('Geçmiş kayıtlar yüklenemedi.');
+    }
   }, [db]);
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
+
+  const handleDeleteSession = async (sessionId: string) => {
+    try {
+      setError('');
+      await deleteWorkoutSession(db, sessionId);
+      setConfirmDeleteId(null);
+      await refresh();
+    } catch {
+      setError('Antrenman oturumu silinemedi.');
+    }
+  };
 
   useFocusEffect(useCallback(() => {
     if (!selectedExercise) return;
@@ -50,6 +68,7 @@ export default function HistoryScreen() {
   const timedChart = points.some(point => point.seconds > 0);
   const peakSeconds = Math.max(1, ...points.map(point => point.seconds));
   const maxWeight = Math.max(...points.map((point) => point.maxWeight), 0);
+  const maxTotalReps = Math.max(...points.map((entry) => entry.totalReps), 1);
   const selectedOption = exerciseOptions.find((option) => option.id === selectedExercise);
   const selectedEnglishName = selectedOption ? englishExerciseName(selectedOption) : null;
   const totalDays = activityDates.size;
@@ -112,11 +131,30 @@ export default function HistoryScreen() {
                   Antrenmana devam et
                 </Link>
               ) : null}
+              <View style={styles.sessionFooter}>
+                <Pressable accessibilityRole="button" onPress={() => setConfirmDeleteId(confirmDeleteId === session.id ? null : session.id)}>
+                  <Text style={styles.deleteLink}>Oturumu sil</Text>
+                </Pressable>
+              </View>
+              {confirmDeleteId === session.id ? (
+                <View style={styles.confirmBox}>
+                  <Text style={styles.confirmText}>Bu antrenman kaydı kalıcı olarak silinecek.</Text>
+                  <View style={styles.confirmRow}>
+                    <Pressable accessibilityRole="button" onPress={() => void handleDeleteSession(session.id)} style={styles.confirmDeleteBtn}>
+                      <Text style={styles.confirmDeleteText}>Onayla ve sil</Text>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" onPress={() => setConfirmDeleteId(null)} style={styles.confirmCancelBtn}>
+                      <Text style={styles.confirmCancelText}>Vazgeç</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : null}
             </View>
           ))}
         </View>
+        {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
 
-        <WeeklyProgress key={selectedDate} selected={selectedDate} />
+        <WeeklyProgress selected={selectedDate} />
 
         <View style={styles.progressCard}>
           <Text style={styles.sectionTitle}>Hareket bazlı ilerleme</Text>
@@ -141,16 +179,18 @@ export default function HistoryScreen() {
               {selectedEnglishName ? <Text style={styles.chartEnglishName}>{selectedEnglishName}</Text> : null}
               {points.length === 0 ? <Text style={styles.empty}>Bu hareket için tamamlanmış antrenman kaydı yok.</Text> : <>
                 <View style={styles.chartSummary}><Text style={styles.chartPeak}>{timedChart ? `${peakSeconds} sn` : maxWeight > 0 ? `${maxWeight} kg` : `${points[points.length - 1].totalReps} tekrar`}</Text><Text style={styles.chartPeakCaption}>{timedChart ? 'en yüksek toplam süre' : maxWeight > 0 ? 'en yüksek ağırlık' : 'son antrenmandaki toplam tekrar'}</Text></View>
-                <View style={styles.chart}>
-                  {points.map((point) => {
-                    const height = timedChart ? point.seconds / peakSeconds * 104 : maxWeight > 0 ? Math.max(8, point.maxWeight / maxWeight * 104) : Math.max(8, point.totalReps / Math.max(...points.map((entry) => entry.totalReps), 1) * 104);
-                    return <View key={point.sessionId} style={styles.chartColumn}>
-                      <Text style={styles.barValue}>{timedChart ? point.seconds || '—' : maxWeight > 0 ? point.maxWeight : point.totalReps}</Text>
-                      <View style={styles.barTrack}><View style={[styles.bar, { height }]} /></View>
-                      <Text style={styles.barDate}>{new Date(point.startedAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}</Text>
-                    </View>;
-                  })}
-                </View>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chartScroll}>
+                  <View style={styles.chart}>
+                    {points.map((point) => {
+                      const height = timedChart ? point.seconds / peakSeconds * 104 : maxWeight > 0 ? Math.max(8, point.maxWeight / maxWeight * 104) : Math.max(8, point.totalReps / maxTotalReps * 104);
+                      return <View key={point.sessionId} style={styles.chartColumn}>
+                        <Text style={styles.barValue}>{timedChart ? point.seconds || '—' : maxWeight > 0 ? point.maxWeight : point.totalReps}</Text>
+                        <View style={styles.barTrack}><View style={[styles.bar, { height }]} /></View>
+                        <Text style={styles.barDate}>{new Date(point.startedAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}</Text>
+                      </View>;
+                    })}
+                  </View>
+                </ScrollView>
                 <Text style={styles.chartFootnote}>{timedChart ? 'Sütunlar çalışma süresini saniye olarak gösterir. Çizgi, yalnızca tekrar kaydı olan antrenmanları belirtir.' : maxWeight > 0 ? 'Her sütun bir antrenmandaki en yüksek ağırlığı gösterir.' : 'Ağırlık girilmediği için sütunlar toplam tekrar sayısını gösterir.'}</Text>
               </>}
             </>
@@ -223,11 +263,22 @@ const styles = StyleSheet.create({
   chartSummary: { alignItems: 'baseline', flexDirection: 'row', gap: 7 },
   chartPeak: { color: colors.accentDark, fontSize: 21, fontWeight: '900' },
   chartPeakCaption: { color: colors.muted, fontSize: 10 },
-  chart: { alignItems: 'flex-end', borderBottomColor: colors.line, borderBottomWidth: 1, flexDirection: 'row', gap: 7, height: 154, justifyContent: 'space-around', paddingHorizontal: 2, paddingTop: 8 },
-  chartColumn: { alignItems: 'center', flex: 1, gap: 4, height: '100%', justifyContent: 'flex-end' },
+  chartScroll: { minWidth: '100%' },
+  chart: { alignItems: 'flex-end', borderBottomColor: colors.line, borderBottomWidth: 1, flexDirection: 'row', gap: 7, height: 154, justifyContent: 'flex-start', paddingHorizontal: 2, paddingTop: 8 },
+  chartColumn: { alignItems: 'center', gap: 4, height: '100%', justifyContent: 'flex-end', width: 52 },
   barValue: { color: colors.muted, fontSize: 8, fontWeight: '800' },
   barTrack: { alignItems: 'center', height: 108, justifyContent: 'flex-end', width: '100%' },
   bar: { backgroundColor: colors.accent, borderTopLeftRadius: 5, borderTopRightRadius: 5, maxWidth: 27, minWidth: 13, width: '72%' },
   barDate: { color: colors.muted, fontSize: 8 },
   chartFootnote: { color: colors.muted, fontSize: 9, lineHeight: 14 },
+  sessionFooter: { alignItems: 'flex-end', marginTop: 8 },
+  deleteLink: { color: '#FFB4AC', fontSize: 11, fontWeight: '700', paddingVertical: 2 },
+  confirmBox: { backgroundColor: 'rgba(197, 78, 68, 0.14)', borderColor: 'rgba(197, 78, 68, 0.45)', borderRadius: 12, borderWidth: 1, gap: 8, marginTop: 8, padding: 10 },
+  confirmText: { color: colors.ink, fontSize: 11, lineHeight: 16 },
+  confirmRow: { flexDirection: 'row', gap: 8 },
+  confirmDeleteBtn: { backgroundColor: colors.danger, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 7 },
+  confirmDeleteText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
+  confirmCancelBtn: { backgroundColor: colors.soft, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 7 },
+  confirmCancelText: { color: colors.ink, fontSize: 11, fontWeight: '800' },
+  errorText: { backgroundColor: 'rgba(197, 78, 68, 0.18)', borderRadius: radius.control, color: '#FFB4AC', fontSize: 12, fontWeight: '700', padding: 12 },
 });

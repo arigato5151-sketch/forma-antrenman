@@ -1,6 +1,8 @@
+import { getRandomValues as expoGetRandomValues } from 'expo-crypto';
+
 // LAN HTTP web ortamında crypto.subtle bulunmadığı için saf TypeScript SHA-256 / HMAC / PBKDF2 uygulanır.
 
-const DEFAULT_ITERATIONS = 5000;
+const DEFAULT_ITERATIONS = 50000;
 const HASH_PREFIX = 'pbkdf2-sha256';
 const K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -182,6 +184,10 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+export function sha256Hex(input: string): string {
+  return bytesToHex(sha256(utf8Bytes(input)));
+}
+
 export function generateSalt(bytes = 16): string {
   const buffer = new Uint8Array(bytes);
   const webCrypto = globalThis.crypto;
@@ -189,13 +195,11 @@ export function generateSalt(bytes = 16): string {
     webCrypto.getRandomValues(buffer);
     return bytesToHex(buffer);
   }
-  let seed = Date.now() ^ 0x9e3779b9;
-  for (let i = 0; i < buffer.length; i += 1) {
-    const r = Math.floor(Math.random() * 0x100000000);
-    seed = (seed * 1664525 + 1013904223 + r) >>> 0;
-    buffer[i] = seed & 0xff;
+  if (typeof expoGetRandomValues === 'function') {
+    expoGetRandomValues(buffer);
+    return bytesToHex(buffer);
   }
-  return bytesToHex(buffer);
+  throw new Error('Güvenli rastgele sayı üreteci (CSPRNG) kullanılamıyor.');
 }
 
 export function hashPassword(password: string, salt?: string): { hash: string; salt: string } {

@@ -1,30 +1,46 @@
+import { ExerciseAnimationPreview } from '@/components/ExerciseMedia';
 import { ExerciseNote } from '@/components/ExerciseNote';
 import { useCallback, useEffect, useState } from 'react';
-import { Animated, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useVideoPlayer, VideoView } from 'expo-video';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Link, Stack, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSQLiteContext } from '@/db/provider';
 
-import { exerciseImages } from '@/data/exerciseImages';
 import { bilingualExerciseName, englishExerciseName, localizeExercise } from '@/data/localization';
 import { bodyPartLabel, categoryLabel, difficultyLabel, equipmentSummary, muscleLabel } from '@/data/labels';
 import type { Exercise } from '@/data/types';
-import { getExerciseById, setExerciseFavorite } from '@/db/database';
+import {
+  addPlannedExercise,
+  getExerciseById,
+  getProgramDays,
+  getPrograms,
+  setExerciseFavorite,
+  type TrainingDay,
+} from '@/db/database';
 import { colors, radius } from '@/theme';
+
+type ProgramWithDays = { id: string; name: string; days: TrainingDay[] };
 
 export default function ExerciseDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useSQLiteContext();
   const [exercise, setExercise] = useState<Exercise | null>(null);
   const [notFound, setNotFound] = useState(false);
-  const [fade] = useState(() => new Animated.Value(0));
+  const [error, setError] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [programOptions, setProgramOptions] = useState<ProgramWithDays[] | null>(null);
+  const [addedNotice, setAddedNotice] = useState('');
 
   const loadExercise = useCallback(async () => {
     if (typeof id !== 'string') return;
-    const result = await getExerciseById(db, id);
-    setExercise(result);
-    setNotFound(!result);
+    try {
+      const result = await getExerciseById(db, id);
+      setExercise(result);
+      setNotFound(!result);
+      setError('');
+    } catch {
+      setError('Egzersiz bilgileri yüklenemedi.');
+    }
   }, [db, id]);
 
   useEffect(() => {
@@ -32,37 +48,64 @@ export default function ExerciseDetailScreen() {
     void loadExercise();
   }, [loadExercise]);
 
-  useEffect(() => {
-    if (!exercise || exerciseImages[exercise.id]?.video != null) return;
-    const loop = Animated.loop(Animated.sequence([
-      Animated.delay(800),
-      Animated.timing(fade, { toValue: 1, duration: 1100, useNativeDriver: true }),
-      Animated.delay(800),
-      Animated.timing(fade, { toValue: 0, duration: 1100, useNativeDriver: true }),
-    ]));
-    loop.start();
-    return () => loop.stop();
-  }, [exercise, fade]);
-
   const toggleFavorite = useCallback(async () => {
     if (!exercise) return;
-    await setExerciseFavorite(db, exercise.id, !exercise.isFavorite);
-    await loadExercise();
-  }, [db, exercise, loadExercise]);
+    try {
+      setError('');
+      await setExerciseFavorite(db, exercise.id, !exercise.isFavorite);
+      setExercise((prev) => (prev ? { ...prev, isFavorite: !prev.isFavorite } : prev));
+    } catch {
+      setError('Favori durumu güncellenemedi.');
+    }
+  }, [db, exercise]);
+
+  const toggleProgramPicker = useCallback(async () => {
+    const nextOpen = !pickerOpen;
+    setPickerOpen(nextOpen);
+    setAddedNotice('');
+    if (!nextOpen) return;
+    try {
+      setError('');
+      const programs = await getPrograms(db);
+      const loaded = await Promise.all(
+        programs.map(async (program) => ({
+          id: program.id,
+          name: program.name,
+          days: await getProgramDays(db, program.id),
+        })),
+      );
+      setProgramOptions(loaded);
+    } catch {
+      setError('Programlar yüklenemedi.');
+      setProgramOptions([]);
+    }
+  }, [db, pickerOpen]);
+
+  const handleAddToDay = useCallback(async (programName: string, day: TrainingDay) => {
+    if (!exercise) return;
+    try {
+      setError('');
+      await addPlannedExercise(db, day.id, exercise.id);
+      setAddedNotice(`${programName} · ${day.name} içine eklendi ✓`);
+    } catch {
+      setError('Hareket programa eklenemedi.');
+    }
+  }, [db, exercise]);
 
   if (!exercise) {
     return (
       <SafeAreaView style={styles.safe}>
         <Stack.Screen options={{ title: 'Egzersiz detayı' }} />
         <View style={styles.center}>
-          <Text style={styles.loading}>{notFound ? 'Egzersiz bulunamadı.' : 'Egzersiz açılıyor…'}</Text>
+          <Text style={styles.loading}>
+            {error || (notFound ? 'Egzersiz bulunamadı.' : 'Egzersiz açılıyor…')}
+          </Text>
           <Link href="/" style={styles.backLink}>Kütüphaneye dön</Link>
         </View>
       </SafeAreaView>
     );
   }
 
-  const images = exerciseImages[exercise.id];
   const equipment = equipmentSummary(exercise);
   const displayExercise = localizeExercise(exercise);
   const englishName = englishExerciseName(exercise);
@@ -73,29 +116,17 @@ export default function ExerciseDetailScreen() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.topBar}>
           <Link href="/" asChild>
-            <Pressable style={styles.backButton}><Text style={styles.backArrow}>‹</Text><Text style={styles.backText}>Kütüphane</Text></Pressable>
+            <Pressable accessibilityRole="button" style={styles.backButton}><Text style={styles.backArrow}>‹</Text><Text style={styles.backText}>Kütüphane</Text></Pressable>
           </Link>
-          <Pressable onPress={toggleFavorite} style={styles.favoriteButton} accessibilityLabel={exercise.isFavorite ? 'Favorilerden çıkar' : 'Favorilere ekle'}>
+          <Pressable accessibilityRole="button" onPress={toggleFavorite} style={styles.favoriteButton} accessibilityLabel={exercise.isFavorite ? 'Favorilerden çıkar' : 'Favorilere ekle'}>
             <Text style={[styles.favoriteStar, exercise.isFavorite && styles.favoriteActive]}>{exercise.isFavorite ? '★' : '☆'}</Text>
           </Pressable>
         </View>
 
+        {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
+
         <View style={styles.hero}>
-          <View style={[styles.imageFrame, images.video != null && styles.referenceVideoFrame]}>
-            {images.video != null ? (
-              <ExerciseVideo key={exercise.id} source={images.video} />
-            ) : (
-              <>
-                <Image source={images.start} style={styles.pose} resizeMode="contain" />
-                <Animated.Image source={images.peak} style={[styles.pose, styles.peakPose, { opacity: fade }]} resizeMode="contain" />
-                <View style={styles.poseLabels}>
-                  <View style={styles.poseLabel}><Text style={styles.poseLabelText}>BAŞLANGIÇ</Text></View>
-                  <View style={styles.poseLabel}><Text style={styles.poseLabelText}>TEPE</Text></View>
-                </View>
-                <View style={styles.animationHint}><View style={styles.animationDot} /><Text style={styles.animationText}>YUMUŞAK GEÇİŞ</Text></View>
-              </>
-            )}
-          </View>
+          <ExerciseAnimationPreview exerciseId={exercise.id} variant="detail" showControls showPoseLabels />
           <View style={styles.heroMeta}>
             <Text style={styles.heroCategory}>{categoryLabel(exercise.category).toLocaleUpperCase('tr-TR')}</Text>
             <Text style={styles.heroDot}>·</Text>
@@ -133,6 +164,46 @@ export default function ExerciseDetailScreen() {
             <Text style={styles.coachArrow}>›</Text>
           </Pressable>
         </Link>
+
+        <View style={styles.addProgramBox}>
+          <Pressable accessibilityRole="button" onPress={() => void toggleProgramPicker()} style={styles.addProgramBtn}>
+            <Text style={styles.addProgramText}>＋ Programa ekle</Text>
+            <Text style={styles.addProgramChevron}>{pickerOpen ? '▴' : '▾'}</Text>
+          </Pressable>
+          {addedNotice ? <Text accessibilityLiveRegion="polite" style={styles.addedNotice}>{addedNotice}</Text> : null}
+          {pickerOpen ? (
+            <View style={styles.pickerBody}>
+              {!programOptions ? (
+                <Text style={styles.pickerEmpty}>Programlar yükleniyor…</Text>
+              ) : programOptions.length === 0 || programOptions.every((p) => p.days.length === 0) ? (
+                <View style={styles.pickerEmptyWrap}>
+                  <Text style={styles.pickerEmpty}>Henüz hareket eklenecek bir program günü yok.</Text>
+                  <Link href="/(tabs)/programs" style={styles.pickerLink}>Programlar sekmesine git →</Link>
+                </View>
+              ) : (
+                programOptions.map((program) =>
+                  program.days.length === 0 ? null : (
+                    <View key={program.id} style={styles.pickerProgram}>
+                      <Text style={styles.pickerProgramTitle}>{program.name}</Text>
+                      <View style={styles.pickerDays}>
+                        {program.days.map((day) => (
+                          <Pressable
+                            key={day.id}
+                            accessibilityRole="button"
+                            onPress={() => void handleAddToDay(program.name, day)}
+                            style={styles.pickerDayChip}
+                          >
+                            <Text style={styles.pickerDayText}>{day.name}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    </View>
+                  ),
+                )
+              )}
+            </View>
+          ) : null}
+        </View>
 
         <ExerciseNote key={exercise.id} id={exercise.id} />
 
@@ -180,7 +251,7 @@ export default function ExerciseDetailScreen() {
               </>
             );
             return license.url ? (
-              <Pressable key={`${license.source}-${license.name}`} onPress={() => void Linking.openURL(license.url!)} style={styles.licenseRow}>
+              <Pressable accessibilityRole="link" key={`${license.source}-${license.name}`} onPress={() => void Linking.openURL(license.url!)} style={styles.licenseRow}>
                 {row}
               </Pressable>
             ) : (
@@ -197,28 +268,6 @@ export default function ExerciseDetailScreen() {
 
 function Fact({ label, value }: { label: string; value: string }) {
   return <View style={styles.fact}><Text style={styles.factLabel}>{label}</Text><Text style={styles.factValue}>{value}</Text></View>;
-}
-
-function ExerciseVideo({ source }: { source: number }) {
-  const player = useVideoPlayer(
-    source,
-    (videoPlayer) => {
-      videoPlayer.loop = true;
-      videoPlayer.muted = true;
-      videoPlayer.play();
-    },
-  );
-
-  return (
-    <VideoView
-      player={player}
-      onFirstFrameRender={() => player.play()}
-      style={styles.referenceVideo}
-      contentFit="contain"
-      nativeControls={false}
-      allowsPictureInPicture={false}
-    />
-  );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -242,17 +291,6 @@ const styles = StyleSheet.create({
   title: { color: '#FFFFFF', fontSize: 28, fontWeight: '900', letterSpacing: -0.8, lineHeight: 34, marginTop: 11 },
   englishTitle: { color: colors.muted, fontSize: 15, fontWeight: '700', lineHeight: 20, marginTop: 3 },
   description: { color: '#D4DAD5', fontSize: 13, lineHeight: 20, marginTop: 8 },
-    imageFrame: { aspectRatio: 1.08, backgroundColor: '#242427', borderRadius: 26, marginBottom: 17, overflow: 'hidden', position: 'relative', width: '100%' },
-  referenceVideoFrame: { aspectRatio: 1, backgroundColor: '#1b1b1d', borderRadius: 0 },
-  referenceVideo: { height: '100%', width: '100%' },
-  pose: { height: '100%', left: 0, position: 'absolute', top: 0, width: '100%' },
-  peakPose: { zIndex: 1 },
-  poseLabels: { bottom: 13, flexDirection: 'row', justifyContent: 'space-between', left: 13, position: 'absolute', right: 13, zIndex: 2 },
-  poseLabel: { backgroundColor: '#FFFFFFD9', borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 7 },
-  poseLabelText: { color: colors.ink, fontSize: 8, fontWeight: '900', letterSpacing: 1 },
-  animationHint: { alignItems: 'center', backgroundColor: colors.accent, borderRadius: radius.pill, flexDirection: 'row', gap: 6, paddingHorizontal: 9, paddingVertical: 6, position: 'absolute', right: 12, top: 12, zIndex: 2 },
-  animationDot: { backgroundColor: colors.ink, borderRadius: radius.pill, height: 5, width: 5 },
-  animationText: { color: colors.background, fontSize: 8, fontWeight: '900', letterSpacing: 0.8 },
   facts: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.card, borderWidth: 1, flexDirection: 'row', gap: 8, justifyContent: 'space-between', marginTop: 12, padding: 14 },
   fact: { flex: 1 },
   factLabel: { color: colors.muted, fontSize: 8, fontWeight: '900', letterSpacing: 0.8 },
@@ -291,4 +329,19 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', flex: 1, gap: 12, justifyContent: 'center' },
   loading: { color: colors.muted, fontSize: 14 },
   backLink: { color: colors.ink, fontSize: 13, fontWeight: '800' },
+  errorText: { backgroundColor: 'rgba(197, 78, 68, 0.18)', borderRadius: radius.control, color: '#FFB4AC', fontSize: 12, fontWeight: '700', lineHeight: 18, marginBottom: 10, padding: 12 },
+  addProgramBox: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.card, borderWidth: 1, marginTop: 12, overflow: 'hidden' },
+  addProgramBtn: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14 },
+  addProgramText: { color: colors.accent, fontSize: 14, fontWeight: '900' },
+  addProgramChevron: { color: colors.accent, fontSize: 14, fontWeight: '900' },
+  addedNotice: { color: colors.accent, fontSize: 12, fontWeight: '800', paddingBottom: 12, paddingHorizontal: 16 },
+  pickerBody: { borderTopColor: colors.line, borderTopWidth: 1, gap: 10, padding: 14 },
+  pickerProgram: { gap: 7 },
+  pickerProgramTitle: { color: colors.ink, fontSize: 13, fontWeight: '800' },
+  pickerDays: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  pickerDayChip: { backgroundColor: colors.soft, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 8 },
+  pickerDayText: { color: colors.ink, fontSize: 12, fontWeight: '700' },
+  pickerEmptyWrap: { gap: 6 },
+  pickerEmpty: { color: colors.muted, fontSize: 12 },
+  pickerLink: { color: colors.accent, fontSize: 12, fontWeight: '800' },
 });

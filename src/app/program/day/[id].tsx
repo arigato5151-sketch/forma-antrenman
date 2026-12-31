@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,10 +9,13 @@ import { englishExerciseName, exerciseName } from '@/data/localization';
 import type { Exercise } from '@/data/types';
 import {
   addPlannedExercise,
+  archiveOrDeleteTrainingDay,
   getExercises,
   getPlannedExercises,
   getTrainingDay,
   removePlannedExercise,
+  renameTrainingDay,
+  reorderPlannedExercises,
   startWorkout,
   updatePlannedExercise,
   type PlannedExercise,
@@ -30,16 +33,39 @@ export default function TrainingDayScreen() {
   const [library, setLibrary] = useState<Exercise[]>([]);
   const [search, setSearch] = useState('');
   const [expandedPlanId, setExpandedPlanId] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [editingDay, setEditingDay] = useState(false);
+  const [dayDraft, setDayDraft] = useState('');
+  const [confirmDeleteDay, setConfirmDeleteDay] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  // Kütüphane (523 hareket) yalnızca ekran açıldığında bir kez yüklenir.
+  useEffect(() => {
+    let active = true;
+    void getExercises(db)
+      .then((allExercises) => {
+        if (active) setLibrary(allExercises);
+      })
+      .catch(() => {
+        if (active) setError('Egzersiz listesi yüklenemedi.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [db]);
 
   const refresh = useCallback(async () => {
-    const [dayRow, plannedRows, allExercises] = await Promise.all([
-      getTrainingDay(db, id),
-      getPlannedExercises(db, id),
-      getExercises(db),
-    ]);
-    setDay(dayRow);
-    setPlanned(plannedRows);
-    setLibrary(allExercises);
+    try {
+      const [dayRow, plannedRows] = await Promise.all([
+        getTrainingDay(db, id),
+        getPlannedExercises(db, id),
+      ]);
+      setDay(dayRow);
+      setPlanned(plannedRows);
+      setError('');
+    } catch {
+      setError('Gün bilgileri yüklenemedi.');
+    }
   }, [db, id]);
 
   useFocusEffect(
@@ -64,8 +90,40 @@ export default function TrainingDayScreen() {
   }, [library, planned, search]);
 
   const add = async (exercise: Exercise) => {
-    await addPlannedExercise(db, id, exercise.id);
-    await refresh();
+    try {
+      setError('');
+      await addPlannedExercise(db, id, exercise.id);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Hareket eklenemedi.');
+    }
+  };
+
+  const remove = async (planId: string) => {
+    try {
+      setError('');
+      await removePlannedExercise(db, planId);
+      setPlanned((prev) => prev.filter((item) => item.planId !== planId));
+    } catch {
+      setError('Hareket kaldırılamadı.');
+    }
+  };
+
+  const moveOrder = async (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= planned.length) return;
+    const previous = planned;
+    const nextList = [...planned];
+    const [moved] = nextList.splice(index, 1);
+    nextList.splice(target, 0, moved);
+    setPlanned(nextList);
+    try {
+      setError('');
+      await reorderPlannedExercises(db, id, nextList.map((item) => item.planId));
+    } catch {
+      setPlanned(previous);
+      setError('Hareket sırası güncellenemedi.');
+    }
   };
 
   const change = async (
@@ -82,13 +140,76 @@ export default function TrainingDayScreen() {
             ? exercise.durationSeconds ?? 0
             : exercise.restSeconds;
     const minimum = field === 'rest_seconds' ? 15 : field === 'duration_seconds' ? 5 : 1;
-    await updatePlannedExercise(db, exercise.planId, field, Math.max(minimum, current + amount));
-    await refresh();
+    const maximum = field === 'rest_seconds' ? 3600 : field === 'duration_seconds' ? 86400 : field === 'sets' ? 50 : 1000;
+    const nextValue = Math.min(maximum, Math.max(minimum, current + amount));
+    if (nextValue === current) return;
+
+    const previous = planned;
+    setPlanned((rows) =>
+      rows.map((item) =>
+        item.planId !== exercise.planId
+          ? item
+          : {
+              ...item,
+              sets: field === 'sets' ? nextValue : item.sets,
+              reps: field === 'reps' ? nextValue : item.reps,
+              durationSeconds: field === 'duration_seconds' ? nextValue : item.durationSeconds,
+              restSeconds: field === 'rest_seconds' ? nextValue : item.restSeconds,
+            },
+      ),
+    );
+    try {
+      setError('');
+      await updatePlannedExercise(db, exercise.planId, field, nextValue);
+    } catch {
+      setPlanned(previous);
+      setError('Hedef güncellenemedi.');
+    }
+  };
+
+  const handleRenameDay = async () => {
+    if (!dayDraft.trim()) return;
+    try {
+      setBusy(true);
+      setError('');
+      await renameTrainingDay(db, id, dayDraft);
+      setDay((prev) => (prev ? { ...prev, name: dayDraft.trim() } : prev));
+      setEditingDay(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gün adı güncellenemedi.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteDay = async () => {
+    try {
+      setBusy(true);
+      setError('');
+      const programId = day?.programId;
+      await archiveOrDeleteTrainingDay(db, id);
+      if (programId) {
+        router.replace({ pathname: '/program/[id]', params: { id: programId } });
+      } else {
+        router.replace('/(tabs)/programs');
+      }
+    } catch {
+      setError('Gün silinemedi.');
+      setBusy(false);
+    }
   };
 
   const begin = async () => {
-    const sessionId = await startWorkout(db, id);
-    router.push({ pathname: '/workout/[id]', params: { id: sessionId } });
+    try {
+      setBusy(true);
+      setError('');
+      const sessionId = await startWorkout(db, id);
+      router.push({ pathname: '/workout/[id]', params: { id: sessionId } });
+    } catch {
+      setError('Antrenman başlatılamadı.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -100,7 +221,73 @@ export default function TrainingDayScreen() {
         </Link>
         <Text style={styles.eyebrow}>PROGRAM GÜNÜ</Text>
         <Text style={styles.title}>{day?.name ?? 'Antrenman günü'}</Text>
-        <Text style={styles.subtitle}>Hareketleri izle, set, tekrar veya süre hedefini ayarla.</Text>
+        <Text style={styles.subtitle}>Hareketleri izle, sırala, set, tekrar veya süre hedefini ayarla.</Text>
+
+        {day ? (
+          <View style={styles.actionRow}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={busy}
+              onPress={() => {
+                setDayDraft(day.name);
+                setEditingDay((prev) => !prev);
+                setConfirmDeleteDay(false);
+              }}
+              style={styles.actionChip}
+            >
+              <Text style={styles.actionChipText}>Adı düzenle</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              disabled={busy}
+              onPress={() => {
+                setConfirmDeleteDay((prev) => !prev);
+                setEditingDay(false);
+              }}
+              style={styles.dangerChip}
+            >
+              <Text style={styles.dangerChipText}>Günü sil</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        {editingDay ? (
+          <View style={styles.inlineBox}>
+            <TextInput
+              accessibilityLabel="Yeni gün adı"
+              editable={!busy}
+              maxLength={120}
+              onChangeText={setDayDraft}
+              placeholder="Gün adı"
+              placeholderTextColor={colors.muted}
+              style={styles.input}
+              value={dayDraft}
+            />
+            <View style={styles.actionRow}>
+              <Pressable accessibilityRole="button" disabled={busy || !dayDraft.trim()} onPress={() => void handleRenameDay()} style={styles.primaryInline}>
+                <Text style={styles.primaryInlineText}>Kaydet</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" disabled={busy} onPress={() => setEditingDay(false)} style={styles.actionChip}>
+                <Text style={styles.actionChipText}>Vazgeç</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+        {confirmDeleteDay ? (
+          <View style={styles.confirmBox}>
+            <Text style={styles.confirmText}>
+              Bu günü silmek istediğine emin misin? Geçmiş antrenman kayıtları varsa korunarak listeden kaldırılır.
+            </Text>
+            <View style={styles.actionRow}>
+              <Pressable accessibilityRole="button" disabled={busy} onPress={() => void handleDeleteDay()} style={styles.dangerSolid}>
+                <Text style={styles.dangerSolidText}>Onayla ve sil</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" disabled={busy} onPress={() => setConfirmDeleteDay(false)} style={styles.actionChip}>
+                <Text style={styles.actionChipText}>Vazgeç</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+        {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
 
         {planned.map((exercise, index) => {
           const englishName = englishExerciseName(exercise);
@@ -120,13 +307,35 @@ export default function TrainingDayScreen() {
                     </View>
                   </Pressable>
                 </Link>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => void removePlannedExercise(db, exercise.planId).then(refresh)}
-                  style={styles.removeBtn}
-                >
-                  <Text style={styles.remove}>Kaldır</Text>
-                </Pressable>
+                <View style={styles.rightActions}>
+                  <View style={styles.orderButtons}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${exercise.name} yukarı taşı`}
+                      disabled={index === 0}
+                      onPress={() => void moveOrder(index, -1)}
+                      style={[styles.orderBtn, index === 0 && styles.orderDisabled]}
+                    >
+                      <Text style={styles.orderBtnText}>↑</Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${exercise.name} aşağı taşı`}
+                      disabled={index === planned.length - 1}
+                      onPress={() => void moveOrder(index, 1)}
+                      style={[styles.orderBtn, index === planned.length - 1 && styles.orderDisabled]}
+                    >
+                      <Text style={styles.orderBtnText}>↓</Text>
+                    </Pressable>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => void remove(exercise.planId)}
+                    style={styles.removeBtn}
+                  >
+                    <Text style={styles.remove}>Kaldır</Text>
+                  </Pressable>
+                </View>
               </View>
 
               <View style={styles.mediaActions}>
@@ -310,4 +519,22 @@ const styles = StyleSheet.create({
   addMark: { color: colors.accentDark, fontSize: 21, fontWeight: '900' },
   start: { alignItems: 'center', backgroundColor: colors.accent, borderRadius: radius.control, marginTop: 5, padding: 16 },
   startText: { color: colors.background, fontSize: 14, fontWeight: '900' },
+  rightActions: { alignItems: 'flex-end', gap: 6 },
+  orderButtons: { flexDirection: 'row', gap: 4 },
+  orderBtn: { alignItems: 'center', backgroundColor: colors.soft, borderRadius: 8, height: 28, justifyContent: 'center', width: 28 },
+  orderDisabled: { opacity: 0.35 },
+  orderBtnText: { color: colors.ink, fontSize: 14, fontWeight: '900' },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  actionChip: { backgroundColor: colors.soft, borderRadius: radius.pill, paddingHorizontal: 13, paddingVertical: 8 },
+  actionChipText: { color: colors.ink, fontSize: 12, fontWeight: '800' },
+  dangerChip: { backgroundColor: 'rgba(197, 78, 68, 0.2)', borderRadius: radius.pill, paddingHorizontal: 13, paddingVertical: 8 },
+  dangerChipText: { color: '#FFB4AC', fontSize: 12, fontWeight: '800' },
+  dangerSolid: { backgroundColor: colors.danger, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  dangerSolidText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
+  primaryInline: { backgroundColor: colors.accent, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 8 },
+  primaryInlineText: { color: colors.background, fontSize: 12, fontWeight: '900' },
+  inlineBox: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.control, borderWidth: 1, gap: 10, padding: 12 },
+  confirmBox: { backgroundColor: 'rgba(197, 78, 68, 0.14)', borderColor: 'rgba(197, 78, 68, 0.45)', borderRadius: radius.control, borderWidth: 1, gap: 10, padding: 12 },
+  confirmText: { color: colors.ink, fontSize: 12, lineHeight: 18 },
+  errorText: { backgroundColor: 'rgba(197, 78, 68, 0.18)', borderRadius: radius.control, color: '#FFB4AC', fontSize: 12, fontWeight: '700', lineHeight: 18, padding: 12 },
 });

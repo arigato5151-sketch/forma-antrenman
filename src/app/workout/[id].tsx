@@ -5,12 +5,53 @@ import { ExerciseAnimationPreview } from '@/components/ExerciseMedia';
 import { ExerciseNote } from '@/components/ExerciseNote';
 import { PreviousPerformance } from '@/components/ProgressCards';
 import { useEffect, useRef, useState } from 'react';
-import { Link, Stack, useLocalSearchParams } from 'expo-router';
-import { AppState, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Link, router, Stack, useLocalSearchParams } from 'expo-router';
+import { AppState, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, Vibration, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSQLiteContext } from '@/db/provider';
 
-import { appendSet, changeSetKind, completeWorkout, readWorkout, saveWorkoutSet, toggleTimer, setLabels, type SetKind } from '@/db/database';
+import {
+  appendSet,
+  changeSetKind,
+  completeWorkout,
+  deferWorkoutExercise,
+  deleteLoggedWorkoutSet,
+  deleteWorkoutSession,
+  readWorkout,
+  saveWorkoutSet,
+  skipWorkoutExercise,
+  toggleTimer,
+  updateLoggedWorkoutSet,
+  setLabels,
+  type SetKind,
+} from '@/db/database';
 import { colors, radius } from '@/theme';
+
+function SetStopwatch({ start, targetSeconds }: { start: number; targetSeconds: number }) {
+  const [elapsed, setElapsed] = useState(() => Math.max(0, Math.floor((Date.now() - start) / 1000)));
+  useEffect(() => {
+    const tick = () => {
+      const nextSeconds = Math.max(0, Math.floor((Date.now() - start) / 1000));
+      setElapsed((prev) => (prev === nextSeconds ? prev : nextSeconds));
+    };
+    tick();
+    const interval = setInterval(tick, 250);
+    const subscription = AppState.addEventListener('change', tick);
+    return () => {
+      clearInterval(interval);
+      subscription.remove();
+    };
+  }, [start]);
+
+  return (
+    <>
+      <Text style={styles.restTime}>{elapsed} sn</Text>
+      {elapsed >= targetSeconds ? (
+        <Text accessibilityLiveRegion="polite" style={styles.setLabel}>Süre hedefine ulaştın</Text>
+      ) : null}
+    </>
+  );
+}
 
 export default function WorkoutScreen() {
   const { id: sessionId } = useLocalSearchParams<{ id: string }>();
@@ -33,17 +74,34 @@ function WorkoutSession({ sessionId, retry }: { sessionId: string; retry: () => 
   const [saving, setSaving] = useState(false);
   const [showWarmup, setShowWarmup] = useState(false);
   const [checkedRamp, setCheckedRamp] = useState<string[]>([]);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [editingLast, setEditingLast] = useState(false);
+  const [lastWeightDraft, setLastWeightDraft] = useState('');
+  const [lastAmountDraft, setLastAmountDraft] = useState('');
+  const [lastNotice, setLastNotice] = useState('');
+  const [allSkippedEmpty, setAllSkippedEmpty] = useState(false);
+  const restSkippedRef = useRef(false);
 
   useEffect(() => {
     let active = true;
     void readWorkout(db, sessionId).then(async data => {
       if (!active) return;
       if (!data || (!data.finished && !data.moves.length)) {
+        if (data && !data.finished && data.loggedCount === 0) {
+          setSession(data);
+          setAllSkippedEmpty(true);
+          return;
+        }
         setError('Antrenman bulunamadı veya programda hareket kalmadı.');
         return;
       }
       const next = data.pending[0];
       if (!next && !data.finished) {
+        if (data.loggedCount === 0) {
+          setSession(data);
+          setAllSkippedEmpty(true);
+          return;
+        }
         // Recover if closing the app interrupted the final completion write.
         await completeWorkout(db, sessionId);
         if (!active) return;
@@ -57,6 +115,7 @@ function WorkoutSession({ sessionId, retry }: { sessionId: string; retry: () => 
         const previous = data.moves.find(move => move.planId === data.last?.planId);
         const until = Date.parse(data.last.saved) + (previous?.restSeconds ?? 0) * 1000;
         if (until > Date.now()) {
+          restSkippedRef.current = false;
           setRestUntil(until);
           setRemaining(Math.ceil((until - Date.now()) / 1000));
         }
@@ -72,7 +131,16 @@ function WorkoutSession({ sessionId, retry }: { sessionId: string; retry: () => 
     const updateRemaining = () => {
       const seconds = Math.max(0, Math.ceil((restUntil - Date.now()) / 1000));
       setRemaining(seconds);
-      if (seconds === 0) setRestUntil(null);
+      if (seconds === 0) {
+        setRestUntil(null);
+        if (!restSkippedRef.current && Platform.OS !== 'web') {
+          try {
+            Vibration.vibrate(250);
+          } catch {
+            // Titreşim desteklenmiyorsa sessizce geç.
+          }
+        }
+      }
     };
     const timer = setInterval(updateRemaining, 1000);
     const subscription = AppState.addEventListener('change', updateRemaining);
@@ -87,23 +155,14 @@ function WorkoutSession({ sessionId, retry }: { sessionId: string; retry: () => 
   const exercise = current?.move;
   const exerciseEnglishName = exercise ? englishExerciseName(exercise) : null;
   const moveIndex = moves.indexOf(exercise);
-  const totalSets = moves.reduce((sum, item) => sum + item.sets, 0);
-  const completedSets = totalSets - pending.length;
+  const totalSets = Math.max(1, session?.activeTotalSets ?? moves.reduce((sum, item) => sum + item.sets, 0));
+  const completedSets = session?.loggedCount ?? Math.max(0, totalSets - pending.length);
   const next = pending[1];
+  const hasOtherMoves = Boolean(exercise && pending.some((item) => item.planId !== exercise.planId));
 
   const [announcement, setAnnouncement] = useState('');
   const timed = !!exercise?.durationSeconds;
   const start = current?.timerStarted;
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    if (!start) return;
-    const tick = () => setNow(Date.now());
-    tick();
-    const interval = setInterval(tick, 250);
-    const subscription = AppState.addEventListener('change', tick);
-    return () => { clearInterval(interval); subscription.remove(); };
-  }, [start]);
-  const elapsed = start ? Math.max(0, Math.floor((now - start) / 1000)) : 0;
   const updateSet = async (kind?: SetKind | 'timer') => {
     if (!current || busy.current || editingNote || current.kind === kind) return;
     busy.current = true;
@@ -132,14 +191,20 @@ function WorkoutSession({ sessionId, retry }: { sessionId: string; retry: () => 
   };
 
   const finishSet = async () => {
-    if (!session || !exercise || start || busy.current || editingNote || remaining > 0) return;
+    if (!session || !exercise || start || busy.current || editingNote) return;
     const kg = weight.trim().replace(',', '.');
     const count = reps.trim();
-    if (!/^\d+(?:\.\d+)?$/.test(kg) || !Number.isFinite(Number(kg))) {
+    const parsedKg = Number(kg);
+    if (!/^\d+(?:\.\d+)?$/.test(kg) || !Number.isFinite(parsedKg)) {
       setValidation('Ağırlığı 0 veya pozitif bir sayı olarak gir. Örneğin 12,5.');
       return;
     }
-    if (!/^\d+$/.test(count) || !Number.isSafeInteger(Number(count)) || Number(count) < 1) {
+    if (parsedKg < 0 || parsedKg > 2000) {
+      setValidation('Ağırlık 0 ile 2000 kg arasında olmalıdır.');
+      return;
+    }
+    const parsedCount = Number(count);
+    if (!/^\d+$/.test(count) || !Number.isSafeInteger(parsedCount) || parsedCount < 1) {
       setValidation(timed ? 'Süreyi en az 1 saniye olacak şekilde tam sayı olarak gir.' : 'Tekrar sayısını en az 1 olacak şekilde tam sayı olarak gir.');
       return;
     }
@@ -147,16 +212,22 @@ function WorkoutSession({ sessionId, retry }: { sessionId: string; retry: () => 
     setSaving(true);
     setValidation('');
     setAnnouncement('');
+    setLastNotice('');
     try {
-      await saveWorkoutSet(db, sessionId, current, Number(kg), Number(count));
-      if (!next) {
+      await saveWorkoutSet(db, sessionId, current, parsedKg, parsedCount);
+      if (remaining > 0) skipRest();
+      const updated = await readWorkout(db, sessionId);
+      if (!updated) throw new Error('Antrenman okunamadı.');
+      setSession(updated);
+      setEditingLast(false);
+      const nextPending = updated.pending[0];
+      if (!nextPending) {
         await completeWorkout(db, sessionId);
         setFinished(true);
       } else {
-        setSession({ ...session, pending: pending.slice(1) });
-        if (next.move !== exercise || next.move.durationSeconds) {
-          if (next.move !== exercise) setWeight('0');
-          setReps(String(next.measured ?? next.move.durationSeconds ?? next.move.reps));
+        if (nextPending.move.planId !== exercise.planId || nextPending.move.durationSeconds) {
+          if (nextPending.move.planId !== exercise.planId) setWeight('0');
+          setReps(String(nextPending.measured ?? nextPending.move.durationSeconds ?? nextPending.move.reps));
         }
         beginRest(exercise.restSeconds);
       }
@@ -168,26 +239,191 @@ function WorkoutSession({ sessionId, retry }: { sessionId: string; retry: () => 
     }
   };
 
+  const handleDeferExercise = async () => {
+    if (!exercise || busy.current || editingNote) return;
+    busy.current = true;
+    setSaving(true);
+    try {
+      await deferWorkoutExercise(db, sessionId, exercise.planId);
+      const updated = await readWorkout(db, sessionId);
+      if (!updated) throw new Error('Antrenman okunamadı.');
+      setSession(updated);
+      const nextPending = updated.pending[0];
+      if (nextPending) {
+        setWeight(updated.last?.planId === nextPending.move.planId ? String(updated.last.weight).replace('.', ',') : '0');
+        setReps(String(nextPending.measured ?? nextPending.move.durationSeconds ?? nextPending.move.reps));
+      }
+      setAnnouncement('Hareket sıranın sonuna alındı.');
+    } catch {
+      setError('Hareket sona alınamadı. Yeniden yükle.');
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  };
+
+  const handleSkipExercise = async () => {
+    if (!exercise || busy.current || editingNote) return;
+    busy.current = true;
+    setSaving(true);
+    try {
+      await skipWorkoutExercise(db, sessionId, exercise.planId);
+      const updated = await readWorkout(db, sessionId);
+      if (!updated) throw new Error('Antrenman okunamadı.');
+      setSession(updated);
+      const nextPending = updated.pending[0];
+      if (!nextPending) {
+        if (updated.loggedCount > 0) {
+          await completeWorkout(db, sessionId);
+          setFinished(true);
+        } else {
+          setAllSkippedEmpty(true);
+        }
+      } else {
+        setWeight(updated.last?.planId === nextPending.move.planId ? String(updated.last.weight).replace('.', ',') : '0');
+        setReps(String(nextPending.measured ?? nextPending.move.durationSeconds ?? nextPending.move.reps));
+        setAnnouncement('Hareket bu antrenmanda atlandı.');
+      }
+    } catch {
+      setError('Hareket atlanamadı. Yeniden yükle.');
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  };
+
+  const handleCancelWorkout = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    try {
+      await deleteWorkoutSession(db, sessionId);
+      router.replace('/(tabs)/programs');
+    } catch {
+      setError('Antrenman iptal edilemedi.');
+      busy.current = false;
+      setSaving(false);
+    }
+  };
+
+  const openEditLast = () => {
+    const last = session?.last;
+    if (!last) return;
+    setLastWeightDraft(String(last.weight).replace('.', ','));
+    setLastAmountDraft(String(last.durationSeconds ?? last.reps));
+    setEditingLast(true);
+    setLastNotice('');
+  };
+
+  const handleSaveLastEdit = async () => {
+    const last = session?.last;
+    if (!last || busy.current) return;
+    const kg = lastWeightDraft.trim().replace(',', '.');
+    const amount = lastAmountDraft.trim();
+    const parsedKg = Number(kg);
+    const parsedAmount = Number(amount);
+    if (!/^\d+(?:\.\d+)?$/.test(kg) || !Number.isFinite(parsedKg) || parsedKg < 0 || parsedKg > 2000) {
+      setLastNotice('Ağırlık 0 ile 2000 kg arasında olmalıdır.');
+      return;
+    }
+    const isLastTimed = last.durationSeconds !== null;
+    if (!/^\d+$/.test(amount) || !Number.isSafeInteger(parsedAmount) || parsedAmount < 1 || parsedAmount > (isLastTimed ? 86400 : 1000)) {
+      setLastNotice(isLastTimed ? 'Geçerli bir süre (sn) gir.' : 'Geçerli bir tekrar sayısı gir.');
+      return;
+    }
+    busy.current = true;
+    setSaving(true);
+    try {
+      await updateLoggedWorkoutSet(db, last.id, parsedKg, parsedAmount, isLastTimed);
+      const updated = await readWorkout(db, sessionId);
+      if (updated) setSession(updated);
+      setEditingLast(false);
+      setLastNotice('Son set güncellendi.');
+    } catch {
+      setLastNotice('Son set güncellenemedi.');
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  };
+
+  const handleUndoLast = async () => {
+    const last = session?.last;
+    if (!last || busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    try {
+      await deleteLoggedWorkoutSet(db, last.id);
+      const updated = await readWorkout(db, sessionId);
+      if (updated) {
+        setSession(updated);
+        const nextPending = updated.pending[0];
+        if (nextPending) {
+          setWeight(String(last.weight).replace('.', ','));
+          setReps(String(last.durationSeconds ?? last.reps));
+        }
+        setAllSkippedEmpty(false);
+      }
+      setEditingLast(false);
+      setLastNotice('Son set geri alındı.');
+    } catch {
+      setLastNotice('Son set geri alınamadı.');
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  };
+
   const beginRest = (seconds: number) => {
+    restSkippedRef.current = false;
     setRemaining(seconds);
     setRestUntil(Date.now() + seconds * 1000);
   };
 
   const skipRest = () => {
+    restSkippedRef.current = true;
     setRestUntil(null);
     setRemaining(0);
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
       <Stack.Screen options={{ title: 'Antrenman', headerShown: false }} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Link href="/(tabs)/programs" style={styles.exit}>‹  Antrenmandan çık</Link>
+        <View style={styles.topRow}>
+          <Link href="/(tabs)/programs" style={styles.exit}>‹  Antrenmandan çık</Link>
+          {!finished ? (
+            <Pressable accessibilityRole="button" disabled={saving} onPress={() => setConfirmCancel((prev) => !prev)}>
+              <Text style={styles.cancelLink}>Antrenmanı iptal et</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {confirmCancel ? (
+          <View style={styles.confirmBox}>
+            <Text style={styles.confirmText}>Bu antrenman oturumunu ve içindeki kayıtları tamamen silmek istiyor musun?</Text>
+            <View style={styles.confirmActions}>
+              <Pressable accessibilityRole="button" disabled={saving} onPress={() => void handleCancelWorkout()} style={styles.dangerBtn}>
+                <Text style={styles.dangerBtnText}>Evet, iptal et</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" disabled={saving} onPress={() => setConfirmCancel(false)} style={styles.secondaryBtn}>
+                <Text style={styles.secondaryBtnText}>Vazgeç</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
         {error ? (
           <View style={styles.doneCard}>
             <Text accessibilityRole="alert" style={styles.doneText}>{error}</Text>
             <Pressable accessibilityRole="button" onPress={retry}>
               <Text style={styles.doneButton}>Yeniden yükle</Text>
+            </Pressable>
+          </View>
+        ) : allSkippedEmpty ? (
+          <View style={styles.doneCard}>
+            <Text style={styles.doneTitle}>Kayıtlı set yok</Text>
+            <Text style={styles.doneText}>Tüm hareketler atlandı. Bu boş oturumu iptal edebilir veya yeniden yükleyebilirsin.</Text>
+            <Pressable accessibilityRole="button" disabled={saving} onPress={() => void handleCancelWorkout()}>
+              <Text style={styles.doneButton}>Antrenmanı iptal et</Text>
             </Pressable>
           </View>
         ) : finished ? (
@@ -289,12 +525,11 @@ function WorkoutSession({ sessionId, retry }: { sessionId: string; retry: () => 
               </View>
               <View style={styles.inputs}>
                 <View style={styles.inputGroup}><Text style={styles.inputLabel}>AĞIRLIK · KG</Text><TextInput value={weight} onChangeText={setWeight} keyboardType="decimal-pad" selectTextOnFocus style={styles.input} accessibilityLabel="Kaldırılan ağırlık, kilogram" /></View>
-                <View style={styles.inputGroup}><Text style={styles.inputLabel}>{timed ? 'SÜRE · SN' : 'TEKRAR'}</Text><TextInput editable={!start} value={start ? String(elapsed) : reps} onChangeText={setReps} keyboardType="number-pad" selectTextOnFocus style={styles.input} accessibilityLabel={timed ? 'Tamamlanan süre, saniye' : 'Tamamlanan tekrar'} /></View>
+                <View style={styles.inputGroup}><Text style={styles.inputLabel}>{timed ? 'SÜRE · SN' : 'TEKRAR'}</Text><TextInput editable={!start} value={start ? 'Sayılıyor…' : reps} onChangeText={setReps} keyboardType="number-pad" selectTextOnFocus style={[styles.input, Boolean(start) && styles.inputMuted]} accessibilityLabel={timed ? 'Tamamlanan süre, saniye' : 'Tamamlanan tekrar'} /></View>
               </View>
               {timed && !remaining ? <View style={styles.rest}>
                 <Text style={styles.help}>Saniyeyi elle gir veya sayacı kullan. Hedefe ulaşınca sayaç devam eder.</Text>
-                {start ? <Text style={styles.restTime}>{elapsed} sn</Text> : null}
-                {start && elapsed >= (exercise.durationSeconds ?? 0) ? <Text accessibilityLiveRegion="polite" style={styles.setLabel}>Süre hedefine ulaştın</Text> : null}
+                {start ? <SetStopwatch start={start} targetSeconds={exercise.durationSeconds ?? 0} /> : null}
                 <Pressable accessibilityRole="button" disabled={saving || editingNote} onPress={() => void updateSet('timer')}>
                   <Text style={styles.skip}>{start ? 'Sayacı durdur' : 'Sayacı başlat'}</Text>
                 </Pressable>
@@ -305,14 +540,54 @@ function WorkoutSession({ sessionId, retry }: { sessionId: string; retry: () => 
                 <Text style={styles.append}>＋ Ek set ekle</Text>
               </Pressable>
               <Text style={styles.help}>Yalnızca bu harekete eklenir. Programın değişmez.</Text>
+              <View style={styles.moveActions}>
+                {hasOtherMoves ? (
+                  <Pressable accessibilityRole="button" disabled={saving || editingNote} onPress={() => void handleDeferExercise()} style={styles.secondaryBtn}>
+                    <Text style={styles.secondaryBtnText}>Sona al (makine dolu)</Text>
+                  </Pressable>
+                ) : null}
+                <Pressable accessibilityRole="button" disabled={saving || editingNote} onPress={() => void handleSkipExercise()} style={styles.skipMoveBtn}>
+                  <Text style={styles.skipMoveText}>Bu hareketi atla</Text>
+                </Pressable>
+              </View>
               {announcement ? <Text accessibilityLiveRegion="polite" style={styles.help}>{announcement}</Text> : null}
               {validation ? <Text accessibilityRole="alert" style={styles.warning}>{validation}</Text> : null}
-              <Pressable accessibilityRole="button" onPress={() => void finishSet()} disabled={saving || editingNote || !!start || remaining > 0}
-                accessibilityState={{ disabled: saving || editingNote || !!start || remaining > 0, busy: saving }}
-                style={[styles.completeSet, (saving || editingNote || !!start || remaining > 0) && styles.disabled]}>
-                <Text style={styles.completeText}>{saving ? 'Kaydediliyor…' : editingNote ? 'Önce notu kaydet veya vazgeç' : start ? 'Önce sayacı durdur' : remaining > 0 ? 'Dinlenme sürüyor' : next ? 'Seti tamamla  ✓' : 'Antrenmanı tamamla'}</Text>
+              <Pressable accessibilityRole="button" onPress={() => void finishSet()} disabled={saving || editingNote || !!start}
+                accessibilityState={{ disabled: saving || editingNote || !!start, busy: saving }}
+                style={[styles.completeSet, (saving || editingNote || !!start) && styles.disabled]}>
+                <Text style={styles.completeText}>{saving ? 'Kaydediliyor…' : editingNote ? 'Önce notu kaydet veya vazgeç' : start ? 'Önce sayacı durdur' : next ? 'Seti tamamla  ✓' : 'Antrenmanı tamamla'}</Text>
               </Pressable>
             </View>
+            {session?.last ? (
+              <View style={styles.lastCard}>
+                <Text style={styles.lastEyebrow}>SON KAYDEDİLEN SET</Text>
+                <Text style={styles.lastSummary}>
+                  {session.last.exerciseName} · {session.last.setNumber}. set · {String(session.last.weight).replace('.', ',')} kg × {session.last.durationSeconds ? `${session.last.durationSeconds} sn` : `${session.last.reps} tekrar`}
+                </Text>
+                {editingLast ? (
+                  <View style={styles.lastEditRow}>
+                    <TextInput accessibilityLabel="Son set ağırlık" value={lastWeightDraft} onChangeText={setLastWeightDraft} keyboardType="decimal-pad" style={styles.lastInput} />
+                    <TextInput accessibilityLabel={session.last.durationSeconds ? 'Son set süre' : 'Son set tekrar'} value={lastAmountDraft} onChangeText={setLastAmountDraft} keyboardType="number-pad" style={styles.lastInput} />
+                    <Pressable accessibilityRole="button" disabled={saving} onPress={() => void handleSaveLastEdit()} style={styles.saveLastBtn}>
+                      <Text style={styles.saveLastText}>Kaydet</Text>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" disabled={saving} onPress={() => setEditingLast(false)} style={styles.secondaryBtn}>
+                      <Text style={styles.secondaryBtnText}>Vazgeç</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <View style={styles.confirmActions}>
+                    <Pressable accessibilityRole="button" disabled={saving} onPress={openEditLast} style={styles.secondaryBtn}>
+                      <Text style={styles.secondaryBtnText}>Düzenle</Text>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" disabled={saving} onPress={() => void handleUndoLast()} style={styles.skipMoveBtn}>
+                      <Text style={styles.skipMoveText}>Geri al</Text>
+                    </Pressable>
+                  </View>
+                )}
+                {lastNotice ? <Text accessibilityLiveRegion="polite" style={styles.help}>{lastNotice}</Text> : null}
+              </View>
+            ) : null}
             <ExerciseNote key={exercise.planId} id={exercise.id} onEditing={setEditingNote} />
             <Text style={styles.nextLabel}>{next ? 'SIRADAKİ SET' : 'SON SET'}</Text>
             <Text style={styles.nextMove}>{next ? `${bilingualExerciseName(next.move)} · ${next.setNumber}. set` : 'Bu seti kaydettiğinde antrenman tamamlanacak.'}</Text>
@@ -327,7 +602,27 @@ function WorkoutSession({ sessionId, retry }: { sessionId: string; retry: () => 
 const styles = StyleSheet.create({
   safe: { backgroundColor: colors.background, flex: 1 },
   content: { alignSelf: 'center', flexGrow: 1, gap: 15, maxWidth: 600, padding: 20, paddingTop: 12, width: '100%' },
-  exit: { color: colors.muted, fontSize: 12, fontWeight: '800', marginBottom: 16 },
+  exit: { color: colors.muted, fontSize: 12, fontWeight: '800' },
+  topRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
+  cancelLink: { color: '#FFB4AC', fontSize: 12, fontWeight: '800' },
+  confirmBox: { backgroundColor: 'rgba(197, 78, 68, 0.14)', borderColor: 'rgba(197, 78, 68, 0.45)', borderRadius: radius.control, borderWidth: 1, gap: 10, padding: 12 },
+  confirmText: { color: colors.ink, fontSize: 12, lineHeight: 18 },
+  confirmActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  dangerBtn: { backgroundColor: colors.danger, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  dangerBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
+  secondaryBtn: { backgroundColor: colors.soft, borderRadius: radius.pill, paddingHorizontal: 13, paddingVertical: 8 },
+  secondaryBtnText: { color: colors.ink, fontSize: 12, fontWeight: '800' },
+  moveActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  skipMoveBtn: { backgroundColor: 'rgba(197, 78, 68, 0.2)', borderRadius: radius.pill, paddingHorizontal: 13, paddingVertical: 8 },
+  skipMoveText: { color: '#FFB4AC', fontSize: 12, fontWeight: '800' },
+  inputMuted: { color: colors.muted, fontSize: 14 },
+  lastCard: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.control, borderWidth: 1, gap: 8, padding: 14 },
+  lastEyebrow: { color: colors.accentDark, fontSize: 9, fontWeight: '900', letterSpacing: 1.1 },
+  lastSummary: { color: colors.ink, fontSize: 13, fontWeight: '800' },
+  lastEditRow: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  lastInput: { backgroundColor: colors.dark, borderColor: colors.line, borderRadius: 10, borderWidth: 1, color: colors.ink, fontSize: 14, fontWeight: '800', height: 38, minWidth: 74, paddingHorizontal: 10, textAlign: 'center' },
+  saveLastBtn: { backgroundColor: colors.accent, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  saveLastText: { color: colors.background, fontSize: 12, fontWeight: '900' },
   eyebrow: { color: colors.accentDark, fontSize: 10, fontWeight: '900', letterSpacing: 1.1 },
   progressTrack: { backgroundColor: colors.line, borderRadius: radius.pill, height: 7, overflow: 'hidden' },
   progressFill: { backgroundColor: colors.accent, height: 7 },

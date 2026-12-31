@@ -1,7 +1,7 @@
 import { router, Stack, usePathname } from 'expo-router';
 import { SQLiteProvider, useSQLiteContext } from '@/db/provider';
 import { Suspense, useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
 import { recordLastRoute } from '@/auth/auth';
@@ -12,6 +12,25 @@ import { colors } from '@/theme';
 export const unstable_settings = {
   anchor: '(tabs)',
 };
+
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  return (
+    <View style={styles.errorScreen}>
+      <StatusBar style="light" />
+      <Text style={styles.errorTitle}>Bir sorun oluştu</Text>
+      <Text style={styles.errorMessage}>
+        {error?.message || 'Uygulama beklenmedik bir hatayla karşılaştı.'}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => void retry()}
+        style={styles.errorButton}
+      >
+        <Text style={styles.errorButtonText}>Tekrar dene</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 export default function RootLayout() {
   return (
@@ -33,10 +52,6 @@ function AppShell() {
   useEffect(() => {
     if (loading) return;
     const isAuthRoute = pathname === '/auth';
-    if ((mode === 'uninitialized' || mode === 'signed_out') && !isAuthRoute) {
-      router.replace('/auth');
-      return;
-    }
     if (mode === 'account' && isAuthRoute) {
       router.replace('/(tabs)');
       return;
@@ -52,7 +67,7 @@ function AppShell() {
 
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="auth" options={{ headerShown: false }} />
@@ -83,5 +98,36 @@ const styles = StyleSheet.create({
   loadingText: {
     color: colors.muted,
     fontSize: 14,
+  },
+  errorScreen: {
+    alignItems: 'center',
+    backgroundColor: colors.background,
+    flex: 1,
+    gap: 14,
+    justifyContent: 'center',
+    paddingHorizontal: 28,
+  },
+  errorTitle: {
+    color: colors.ink,
+    fontSize: 22,
+    fontWeight: '900',
+  },
+  errorMessage: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  errorButton: {
+    backgroundColor: colors.accent,
+    borderRadius: 16,
+    marginTop: 6,
+    paddingHorizontal: 22,
+    paddingVertical: 13,
+  },
+  errorButtonText: {
+    color: colors.background,
+    fontSize: 14,
+    fontWeight: '900',
   },
 });

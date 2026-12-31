@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Bağımlılıkları yükle
+        run: npm ci
+
+      - name: Katalog varlıklarını kontrol et
+        id: catalog
+        run: |
+          if [ -f "assets/catalog/exercises.json" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Tam doğrulama (katalog mevcut)
+        if: steps.catalog.outputs.present == 'true'
+        run: npm run test:all
+
+      - name: Depo içi kontroller (katalog yok)
+        if: steps.catalog.outputs.present == 'false'
+        run: |
+          mkdir -p assets/catalog
+          cat <<'EOF' > assets/catalog/catalog-options.json
+          {"muscles":["pectoralis_major"],"equipment":["bodyweight"]}
+          EOF
+          cat <<'EOF' > assets/catalog/exercises.json
+          [{"id":"stub-exercise","name":"Stub Exercise","description":"CI placeholder exercise.","instructions":["Step 1"],"tips":["Tip 1"],"category":"strength","bodyPart":"chest","difficulty":"beginner","equipment":["bodyweight"],"primaryMuscles":["pectoralis_major"],"secondaryMuscles":["triceps_brachii"],"isUnilateral":false,"imageStart":"stub-start.webp","imagePeak":"stub-peak.webp","source":[{"id":"stub","name":"Stub","fields":["name"],"attribution":"Stub"}],"license":[{"source":"Stub","name":"Stub","attribution":"Stub"}]}
+          EOF
+          cat <<'EOF' > src/data/exerciseImages.ts
+          import type { ImageSourcePropType } from 'react-native';
+          export const exerciseImages: Record<string, { start: ImageSourcePropType; peak: ImageSourcePropType; hasVideo?: boolean; video?: number }> = {};
+          EOF
+          npm run typecheck
+          npm run lint
+          node --test tests/crypto.test.mjs tests/backup.test.mjs tests/gemini.test.mjs tests/cloud-storage.test.mjs tests/database-guards.test.mjs
+          node scripts/test-auth-backup.mjs

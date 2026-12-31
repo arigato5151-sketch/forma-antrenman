@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { difficultyLabel, equipmentSummary, muscleLabel, muscleSummary } from '@/data/labels';
@@ -26,6 +26,38 @@ const sections: Record<string, Gear[]> = {
     'chest_fly_machine', 'pec_deck', 'sled', 't_row', 'hip_thrust_machine'],
 };
 
+const equipmentPresets: { id: string; label: string; description: string; gear: Gear[] }[] = [
+  {
+    id: 'bodyweight',
+    label: 'Ekipmansız',
+    description: 'Sadece vücut ağırlığı',
+    gear: [],
+  },
+  {
+    id: 'home_db',
+    label: 'Evde Dambıl + Sehpa',
+    description: 'Dambıl, düz/eğimli sehpa ve mat',
+    gear: ['dumbbell', 'flat_bench', 'incline', 'mat'],
+  },
+  {
+    id: 'band_bar',
+    label: 'Bant + Barfiks',
+    description: 'Direnç bandı, mini bant ve barfiks barı',
+    gear: ['resistance_band', 'loop_band', 'pull_up_bar', 'mat'],
+  },
+  {
+    id: 'full_gym',
+    label: 'Tam Spor Salonu',
+    description: 'Serbest ağırlık, kablo ve temel makineler',
+    gear: [
+      'dumbbell', 'barbell', 'plates', 'ez_bar', 'flat_bench', 'incline', 'rack',
+      'cable', 'rope', 'lat_pulldown_machine', 'row_station', 'wide_bar', 'v_bar', 'single_handle',
+      'pull_up_bar', 'dip_station', 'leg_press', 'leg_extension', 'seated_row_machine',
+      'chest_press_machine', 'smith_machine', 'mat',
+    ],
+  },
+];
+
 function Button({ text, label, active, disabled, onPress }: {
   text: string; label?: string; active?: boolean; disabled?: boolean; onPress: () => void;
 }) {
@@ -49,11 +81,25 @@ export default function Planner() {
   const [error, setError] = useState('');
   const [prefs, setPrefs] = useState<Preferences>({ goal: 0, level: 0, count: 3, equipment: [] });
   const [draft, setDraft] = useState<Draft>();
+  const [showDetailedGear, setShowDetailedGear] = useState(false);
   const { goal, level, count, equipment } = prefs;
-  const missing = draft ? generate(prefs).missing : [];
+  const generated = useMemo(() => generate(prefs), [prefs]);
+  const missing = draft ? generated.missing : [];
   const [picker, setPicker] = useState<number>();
   const [query, setQuery] = useState('');
-  const available = choices('Ek', prefs);
+  const available = useMemo(() => choices('Ek', prefs), [prefs]);
+  const groupPools = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof choices>>();
+    if (!draft) return map;
+    for (const day of draft.days) {
+      for (const item of day.items) {
+        if (item.group !== 'Ek' && !map.has(item.group)) {
+          map.set(item.group, choices(item.group, prefs));
+        }
+      }
+    }
+    return map;
+  }, [draft, prefs]);
   function toggleExtra(i: number, exerciseId: string) {
     setDraft(old => old && ({ ...old, days: old.days.map((day, index) => {
       if (index !== i) return day;
@@ -115,16 +161,48 @@ export default function Planner() {
         <Text style={s.heading}>Seviye</Text>{options('level', levels)}
         <Text style={s.heading}>Haftada kaç gün?</Text>{options('count', ['1 gün','2 gün','3 gün','4 gün','5 gün'])}
         <Text style={s.heading}>Mevcut ekipman</Text>
-        <Text style={s.info}>Vücut ağırlığı her zaman dahil. Ekipmansız çalışmak için hiçbirini seçme. Yalnızca kontrol edilmiş hareketler kullanılır. Raf, sehpa ve ip aparatını ayrıca seç. İstasyon ve uygun tutacağı ayrı ayrı seç. Çift kettlebell için iki seçeneği de işaretle.</Text>
-        {Object.entries(sections).map(([title, keys]) => <View key={title} style={s.day}>
-          <Text style={s.bold}>{title} · {keys.filter(k => equipment.includes(k)).length} seçili</Text>
-          <View style={s.row}>{keys.map(key => {
-          const active = equipment.includes(key);
-          return <Button key={key} text={gear[key]} active={active} onPress={() => setPrefs({ ...prefs,
-            accessory: key === 'pull_up_bar' && active ? false : prefs.accessory,
-            equipment: active ? equipment.filter(k => k !== key) : [...equipment, key] })} />;
-          })}</View>
-        </View>)}
+        <Text style={s.info}>Hızlı bir ortam profili seç veya aşağıdaki açılır bölümden ekipmanları tek tek özelleştir.</Text>
+        <View style={s.row}>
+          {equipmentPresets.map((preset) => {
+            const matches =
+              preset.gear.length === equipment.length &&
+              preset.gear.every((item) => equipment.includes(item));
+            return (
+              <Button
+                key={preset.id}
+                text={preset.label}
+                label={`${preset.label}: ${preset.description}`}
+                active={matches}
+                onPress={() =>
+                  setPrefs({
+                    ...prefs,
+                    accessory: preset.gear.includes('pull_up_bar') ? prefs.accessory : false,
+                    equipment: [...preset.gear],
+                  })
+                }
+              />
+            );
+          })}
+        </View>
+        <Button
+          text={showDetailedGear ? `▴ Detaylı ekipman seçimini gizle (${equipment.length} seçili)` : `▾ Detaylı ekipman seç (${equipment.length} seçili)`}
+          active={false}
+          onPress={() => setShowDetailedGear((prev) => !prev)}
+        />
+        {showDetailedGear ? (
+          <>
+            <Text style={s.info}>Vücut ağırlığı her zaman dahil. Ekipmansız çalışmak için hiçbirini seçme. Yalnızca kontrol edilmiş hareketler kullanılır. Raf, sehpa ve ip aparatını ayrıca seç. İstasyon ve uygun tutacağı ayrı ayrı seç. Çift kettlebell için iki seçeneği de işaretle.</Text>
+            {Object.entries(sections).map(([title, keys]) => <View key={title} style={s.day}>
+              <Text style={s.bold}>{title} · {keys.filter(k => equipment.includes(k)).length} seçili</Text>
+              <View style={s.row}>{keys.map(key => {
+              const active = equipment.includes(key);
+              return <Button key={key} text={gear[key]} active={active} onPress={() => setPrefs({ ...prefs,
+                accessory: key === 'pull_up_bar' && active ? false : prefs.accessory,
+                equipment: active ? equipment.filter(k => k !== key) : [...equipment, key] })} />;
+              })}</View>
+            </View>)}
+          </>
+        ) : null}
         {equipment.includes('pull_up_bar') && <>
           <Button text="Kürek kemiği barfiksi ekle" active={!!prefs.accessory}
             onPress={() => setPrefs({ ...prefs, accessory: !prefs.accessory })} />
@@ -144,7 +222,7 @@ export default function Planner() {
         {draft.days.map((day,i) => <View key={day.name} style={s.day}>
           <Text accessibilityRole="header" style={s.heading}>{day.name}</Text>
           {day.items.map((item,j) => {
-            const pool = item.group === 'Ek' ? available : choices(item.group, prefs);
+            const pool = item.group === 'Ek' ? available : (groupPools.get(item.group) ?? []);
             const index = pool.findIndex(e => e.id === item.exerciseId);
             const e = pool[index];
             const name = exerciseName(e);

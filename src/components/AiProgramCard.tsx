@@ -4,8 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 
 import { getCatalogExerciseSummary, type AiGeneratedProgram } from '@/ai/programBuilder';
 import { ExerciseThumb } from '@/components/ExerciseMedia';
-import { saveGeneratedProgram } from '@/db/database';
-import { useSQLiteContext } from '@/db/provider';
+import { saveGeneratedProgram, useSQLiteContext } from '@/db/provider';
 import { colors, radius } from '@/theme';
 
 type Props = {

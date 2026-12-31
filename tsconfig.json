@@ -14,5 +14,5 @@
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
   ],
-  "exclude": ["tools/remotion-artwork/**"]
+  "exclude": ["tools/remotion-artwork/**", "supabase/functions/**"]
 }

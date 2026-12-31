@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useFocusEffect } from 'expo-router';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,7 +10,8 @@ import { ExerciseCard } from '@/components/ExerciseCard';
 import catalogOptions from '../../../assets/catalog/catalog-options.json';
 import { getExercises, setExerciseFavorite } from '@/db/database';
 import type { Exercise } from '@/data/types';
-import { equipmentFilters, filterLabel, muscleLabel } from '@/data/labels';
+import { equipmentFilters, filterLabel, matchesEquipment, muscleLabel } from '@/data/labels';
+import { exerciseName } from '@/data/localization';
 import type { ExerciseFilters } from '@/db/database';
 import { colors, radius } from '@/theme';
 
@@ -30,42 +31,85 @@ export default function LibraryScreen() {
   const firstName = account?.fullName.trim().split(/\s+/)[0] ?? '';
   const [filters, setFilters] = useState<ExerciseFilters>({});
   const { search = '', muscle: selectedMuscle = null, equipment: selectedEquipment = null, favoritesOnly = false } = filters;
-  const update = (patch: ExerciseFilters) => setFilters(previous => ({ ...previous, ...patch }));
-  const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const update = useCallback((patch: ExerciseFilters) => setFilters(previous => ({ ...previous, ...patch })), []);
+  const [allExercises, setAllExercises] = useState<Exercise[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [error, setError] = useState('');
   const filtered = Boolean(search || selectedEquipment || selectedMuscle || favoritesOnly);
 
-  useFocusEffect(useCallback(() => {
-    let current = true;
-    setError('');
-    setLoading(true);
-    void getExercises(db, filters).then(rows => {
-      if (current) setExercises(rows);
-    }).catch(() => {
-      if (current) {
-        setExercises([]);
-        setError('Hareketler yüklenemedi.');
-      }
-    }).finally(() => {
-      if (current) setLoading(false);
-    });
-    return () => { current = false; };
-  }, [db, filters]));
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 150);
+    return () => clearTimeout(timer);
+  }, [search]);
 
-  const toggleFavorite = async (exercise: Exercise) => {
+  const loadExercises = useCallback(async () => {
+    setError('');
     try {
-      await setExerciseFavorite(db, exercise.id, !exercise.isFavorite);
-      setFilters(previous => ({ ...previous }));
+      const rows = await getExercises(db);
+      setAllExercises(rows);
     } catch {
+      setAllExercises([]);
+      setError('Hareketler yüklenemedi.');
+    } finally {
+      setLoading(false);
+    }
+  }, [db]);
+
+  useFocusEffect(useCallback(() => {
+    void loadExercises();
+  }, [loadExercises]));
+
+  const exercises = useMemo(() => {
+    const trimmed = debouncedSearch.trim();
+    const english = trimmed.toLowerCase();
+    const turkish = trimmed.toLocaleLowerCase('tr-TR');
+    return allExercises.filter((e) => {
+      if (favoritesOnly && !e.isFavorite) return false;
+      if (selectedEquipment && !matchesEquipment(e, selectedEquipment)) return false;
+      if (selectedMuscle) {
+        const muscles = [...e.primaryMuscles, ...e.secondaryMuscles];
+        const match = selectedMuscle === 'calves'
+          ? muscles.some((m) => ['calves', 'gastrocnemius', 'soleus'].includes(m))
+          : muscles.includes(selectedMuscle);
+        if (!match) return false;
+      }
+      if (!trimmed) return true;
+      return (
+        e.name.toLowerCase().includes(english) ||
+        e.description.toLowerCase().includes(english) ||
+        exerciseName(e).toLocaleLowerCase('tr-TR').includes(turkish)
+      );
+    });
+  }, [allExercises, debouncedSearch, favoritesOnly, selectedEquipment, selectedMuscle]);
+
+  const toggleFavorite = useCallback(async (exercise: Exercise) => {
+    const nextFav = !exercise.isFavorite;
+    setAllExercises((prev) =>
+      prev.map((item) => (item.id === exercise.id ? { ...item, isFavorite: nextFav } : item)),
+    );
+    try {
+      await setExerciseFavorite(db, exercise.id, nextFav);
+    } catch {
+      setAllExercises((prev) =>
+        prev.map((item) => (item.id === exercise.id ? { ...item, isFavorite: exercise.isFavorite } : item)),
+      );
       setError('Favoriler güncellenemedi.');
     }
-  };
+  }, [db]);
 
-  const resetFilters = () => setFilters({});
+  const resetFilters = useCallback(() => {
+    setFilters({});
+    setDebouncedSearch('');
+  }, []);
 
-  const listHeader = (
+  const renderExerciseItem = useCallback(
+    ({ item }: { item: Exercise }) => <ExerciseCard exercise={item} onToggleFavorite={toggleFavorite} />,
+    [toggleFavorite],
+  );
+
+  const listHeader = useMemo(() => (
     <View style={styles.headerContent}>
       <View style={styles.topline}>
         <View style={styles.brandMark}><Text style={styles.brandMarkText}>F</Text></View>
@@ -159,7 +203,7 @@ export default function LibraryScreen() {
         <Text accessibilityLiveRegion="polite" style={styles.resultsCount}>{loading ? 'Aranıyor…' : exercises.length + ' sonuç'}</Text>
       </View>
       {error ? (
-        <Pressable accessibilityRole="button" onPress={() => setFilters(previous => ({ ...previous }))}>
+        <Pressable accessibilityRole="button" onPress={() => void loadExercises()}>
           <Text accessibilityRole="alert" style={styles.reset}>{error} Yeniden yükle</Text>
         </Pressable>
       ) : null}
@@ -169,14 +213,14 @@ export default function LibraryScreen() {
         </Pressable>
       ) : null}
     </View>
-  );
+  ), [account, error, exercises.length, favoritesOnly, filtered, firstName, loadExercises, loading, resetFilters, search, selectedEquipment, selectedMuscle, update]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <FlatList
         data={exercises}
         keyExtractor={(exercise) => exercise.id}
-        renderItem={({ item }) => <ExerciseCard exercise={item} onToggleFavorite={toggleFavorite} />}
+        renderItem={renderExerciseItem}
         ListHeaderComponent={listHeader}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={error ? undefined :

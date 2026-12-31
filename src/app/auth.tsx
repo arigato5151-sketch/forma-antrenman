@@ -1,5 +1,5 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { router, Stack } from 'expo-router';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -13,18 +13,23 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { pickBackupFileText } from '@/auth/backupFile';
 import { useAuth } from '@/auth/provider';
+import { useBackupImport } from '@/auth/useBackupImport';
 import { colors, radius } from '@/theme';
 
 type Tab = 'register' | 'signin';
 type Notice = { kind: 'ok' | 'error'; message: string } | null;
 
-export default function AuthScreen() {
-  const params = useLocalSearchParams<{ intent?: string }>();
-  const { accounts, counts, register, signIn, continueAsGuest, restoreBackup, mode } = useAuth();
+function maskEmail(email: string): string {
+  const [local, domain] = email.split('@');
+  if (!local || !domain) return '***';
+  const visible = local.slice(0, Math.min(2, local.length));
+  return `${visible}***@${domain}`;
+}
 
-  const isLinking = params.intent === 'link' || mode === 'guest';
+export default function AuthScreen() {
+  const { accounts, counts, mode, register, signIn, continueAsGuest, restoreBackup } = useAuth();
+
   const [tab, setTab] = useState<Tab>(accounts.length > 0 ? 'signin' : 'register');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -35,14 +40,52 @@ export default function AuthScreen() {
   const [showPasteBackup, setShowPasteBackup] = useState(false);
   const [pasteJson, setPasteJson] = useState('');
 
-  const [busy, setBusy] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
 
   const hasExistingData =
     counts.programs > 0 || counts.sessions > 0 || counts.favorites > 0 || counts.notes > 0;
 
+  const handleBackupSuccess = useCallback(
+    (result: { restoredAccount: { email: string } | null; backupProfile: { email: string } | null }, source: 'file' | 'paste') => {
+      if (source === 'paste') {
+        setPasteJson('');
+        setShowPasteBackup(false);
+      }
+      const label = result.restoredAccount?.email ?? result.backupProfile?.email;
+      setNotice({
+        kind: 'ok',
+        message: label
+          ? `Yedek geri yüklendi (${label}). Yönlendiriliyorsun…`
+          : 'Yedek geri yüklendi. Yönlendiriliyorsun…',
+      });
+      router.replace('/(tabs)');
+    },
+    [],
+  );
+
+  const handleBackupError = useCallback((message: string) => {
+    setNotice({ kind: 'error', message });
+  }, []);
+
+  const {
+    busy: backupBusy,
+    pendingBackup,
+    importFromFile,
+    importFromPaste,
+    confirmPendingImport,
+    cancelPendingImport,
+  } = useBackupImport({
+    hasExistingData,
+    restoreBackup,
+    onSuccess: handleBackupSuccess,
+    onError: handleBackupError,
+  });
+
+  const busy = authBusy || backupBusy;
+
   const handleSubmit = async () => {
-    setBusy(true);
+    setAuthBusy(true);
     setNotice(null);
     try {
       if (tab === 'register') {
@@ -54,15 +97,15 @@ export default function AuthScreen() {
     } catch (error) {
       setNotice({
         kind: 'error',
-        message: error instanceof Error ? error.message : 'İşlem tamamlanamadı. Tekrar deneyin.',
+        message: error instanceof Error ? error.message : 'İşlem tamamlanamadı. Tekrar dene.',
       });
     } finally {
-      setBusy(false);
+      setAuthBusy(false);
     }
   };
 
   const handleGuest = async () => {
-    setBusy(true);
+    setAuthBusy(true);
     setNotice(null);
     try {
       await continueAsGuest();
@@ -70,59 +113,18 @@ export default function AuthScreen() {
     } catch {
       setNotice({ kind: 'error', message: 'Misafir modu başlatılamadı.' });
     } finally {
-      setBusy(false);
+      setAuthBusy(false);
     }
   };
 
   const handleRestoreFromFile = async () => {
-    setBusy(true);
     setNotice(null);
-    try {
-      const content = await pickBackupFileText();
-      if (!content) {
-        setBusy(false);
-        return;
-      }
-      const result = await restoreBackup(content);
-      setNotice({
-        kind: 'ok',
-        message: result.restoredAccount
-          ? `Yedek geri yüklendi (${result.restoredAccount.email}). Yönlendiriliyorsunuz…`
-          : 'Yedek geri yüklendi. Yönlendiriliyorsunuz…',
-      });
-      router.replace('/(tabs)');
-    } catch (error) {
-      setNotice({
-        kind: 'error',
-        message: error instanceof Error ? error.message : 'Yedek dosyası okunamadı.',
-      });
-    } finally {
-      setBusy(false);
-    }
+    await importFromFile();
   };
 
   const handleRestoreFromPaste = async () => {
-    setBusy(true);
     setNotice(null);
-    try {
-      const result = await restoreBackup(pasteJson);
-      setPasteJson('');
-      setShowPasteBackup(false);
-      setNotice({
-        kind: 'ok',
-        message: result.restoredAccount
-          ? `Yedek geri yüklendi (${result.restoredAccount.email}). Yönlendiriliyorsunuz…`
-          : 'Yedek geri yüklendi. Yönlendiriliyorsunuz…',
-      });
-      router.replace('/(tabs)');
-    } catch (error) {
-      setNotice({
-        kind: 'error',
-        message: error instanceof Error ? error.message : 'Yapıştırılan yedek doğrulanamadı.',
-      });
-    } finally {
-      setBusy(false);
-    }
+    await importFromPaste(pasteJson);
   };
 
   return (
@@ -137,15 +139,13 @@ export default function AuthScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {isLinking ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
-              style={styles.backRow}
-            >
-              <Text style={styles.backText}>‹ Geri dön</Text>
-            </Pressable>
-          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+            style={styles.backRow}
+          >
+            <Text style={styles.backText}>‹ Kütüphaneye dön</Text>
+          </Pressable>
 
           <View style={styles.brandRow}>
             <View style={styles.brandMark}>
@@ -224,7 +224,7 @@ export default function AuthScreen() {
                           email.trim().toLowerCase() === item.email.toLowerCase() && styles.accountChipTextActive,
                         ]}
                       >
-                        {item.fullName} · {item.email}
+                        {item.fullName} · {maskEmail(item.email)}
                       </Text>
                     </Pressable>
                   ))}
@@ -273,7 +273,7 @@ export default function AuthScreen() {
                   autoCorrect={false}
                   editable={!busy}
                   onChangeText={setPassword}
-                  placeholder={tab === 'register' ? 'En az 6 karakter' : 'Şifrenizi girin'}
+                  placeholder={tab === 'register' ? 'En az 6 karakter' : 'Şifreni gir'}
                   placeholderTextColor={colors.muted}
                   secureTextEntry={!showPassword}
                   style={styles.passwordInput}
@@ -299,7 +299,7 @@ export default function AuthScreen() {
                   autoCorrect={false}
                   editable={!busy}
                   onChangeText={setConfirmPassword}
-                  placeholder="Şifrenizi tekrar girin"
+                  placeholder="Şifreni tekrar gir"
                   placeholderTextColor={colors.muted}
                   secureTextEntry={!showPassword}
                   style={styles.input}
@@ -344,8 +344,34 @@ export default function AuthScreen() {
           <View style={styles.restoreCard}>
             <Text style={styles.restoreTitle}>Yedeğin mi var?</Text>
             <Text style={styles.restoreText}>
-              Daha önce dışa aktardığın `.json` yedeğini seçerek hesabını ve tüm geçmişini geri yükleyebilirsin.
+              Daha önce dışa aktardığın `.json` yedeğini seçerek antrenman geçmişini geri yükleyebilirsin. Mevcut yerel hesap parolaları yedekten değiştirilmez.
             </Text>
+            {pendingBackup ? (
+              <View style={styles.confirmBox}>
+                <Text style={styles.confirmTitle}>Mevcut veriler üzerine yazılacak</Text>
+                <Text style={styles.confirmText}>
+                  Bu cihazdaki {counts.programs} program, {counts.sessions} antrenman, {counts.favorites} favori ve {counts.notes} not silinip yedekteki ({pendingBackup.programs} program · {pendingBackup.sessions} antrenman{pendingBackup.email ? ` · ${pendingBackup.email}` : ''}) verilerle değiştirilecek.
+                </Text>
+                <View style={styles.restoreActions}>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={busy}
+                    onPress={() => void confirmPendingImport()}
+                    style={[styles.dangerButton, busy && styles.disabled]}
+                  >
+                    <Text style={styles.dangerButtonText}>Onayla ve geri yükle</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={busy}
+                    onPress={cancelPendingImport}
+                    style={[styles.secondaryButton, busy && styles.disabled]}
+                  >
+                    <Text style={styles.secondaryButtonText}>Vazgeç</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
             <View style={styles.restoreActions}>
               <Pressable
                 accessibilityRole="button"
@@ -567,4 +593,23 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   disabled: { opacity: 0.5 },
+  confirmBox: {
+    backgroundColor: 'rgba(197, 78, 68, 0.14)',
+    borderColor: 'rgba(197, 78, 68, 0.45)',
+    borderRadius: radius.control,
+    borderWidth: 1,
+    gap: 8,
+    padding: 12,
+  },
+  confirmTitle: { color: '#FFB4AC', fontSize: 12, fontWeight: '900' },
+  confirmText: { color: colors.ink, fontSize: 12, lineHeight: 17 },
+  dangerButton: {
+    alignItems: 'center',
+    backgroundColor: colors.danger,
+    borderRadius: radius.control,
+    justifyContent: 'center',
+    minHeight: 42,
+    paddingHorizontal: 14,
+  },
+  dangerButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
 });

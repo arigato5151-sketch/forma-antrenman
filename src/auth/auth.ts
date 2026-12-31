@@ -1,6 +1,11 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import {
+  accountKeyScope,
+  migrateGeminiKeyScope,
+  resetGeminiSessionCache,
+} from '@/ai/settings';
+import {
   buildBackupJson,
   captureWorkspaceSnapshot,
   createEmptySnapshot,
@@ -11,6 +16,7 @@ import {
 } from '@/auth/backup';
 import { hashPassword, verifyPassword } from '@/auth/crypto';
 import {
+  clearCoachMessages,
   deleteAppSetting,
   getAppSetting,
   getWorkspaceCounts,
@@ -83,8 +89,6 @@ function toBackupAccount(row: AccountRow): BackupAccountData {
     id: row.id,
     fullName: row.full_name,
     email: row.email,
-    passwordHash: row.password_hash,
-    passwordSalt: row.password_salt,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     lastLoginAt: row.last_login_at,
@@ -231,6 +235,7 @@ export async function registerAccount(
   );
   await setAppSetting(db, AUTH_KEY_MODE, 'account');
   await setAppSetting(db, AUTH_KEY_ACTIVE_ACCOUNT_ID, id);
+  await migrateGeminiKeyScope('guest', accountKeyScope(id));
 
   return {
     id,
@@ -260,6 +265,8 @@ export async function signInAccount(
   if (!account || !verifyPassword(password, account.password_salt, account.password_hash)) {
     throw new Error('E-posta veya şifre hatalı.');
   }
+
+  await resetGeminiSessionCache(db);
 
   const [previousMode, currentCounts] = await Promise.all([
     getAppSetting(db, AUTH_KEY_MODE),
@@ -305,6 +312,8 @@ export async function continueAsGuest(db: SQLiteDatabase): Promise<void> {
 
 export async function signOutAccount(db: SQLiteDatabase): Promise<void> {
   await syncActiveAccountSnapshot(db);
+  await resetGeminiSessionCache(db);
+  await clearCoachMessages(db);
   await applyWorkspaceSnapshot(db, createEmptySnapshot(), 'replace');
   await setAppSetting(db, AUTH_KEY_MODE, 'signed_out');
   await deleteAppSetting(db, AUTH_KEY_ACTIVE_ACCOUNT_ID);
@@ -386,65 +395,41 @@ export async function exportCurrentBackup(db: SQLiteDatabase): Promise<{ json: s
 export async function restoreFromBackupJson(
   db: SQLiteDatabase,
   rawJson: string,
-): Promise<{ restoredAccount: PublicAccount | null; counts: WorkspaceCounts }> {
+): Promise<{
+  restoredAccount: PublicAccount | null;
+  backupProfile: BackupAccountData | null;
+  counts: WorkspaceCounts;
+}> {
   const parsed = parseBackupJson(rawJson);
+  await resetGeminiSessionCache(db);
+  await clearCoachMessages(db);
   await applyWorkspaceSnapshot(db, parsed.workspace, 'replace');
 
   const refreshedSnapshot = await captureWorkspaceSnapshot(db);
   const snapshotJson = JSON.stringify(refreshedSnapshot);
 
+  // Güvenlik: Yedekten asla parola hash'i yazılmaz ve mevcut yerel hesap parolası ezilmez.
   let restoredAccount: PublicAccount | null = null;
-  if (parsed.account) {
-    const acc = parsed.account;
+  const [mode, activeId] = await Promise.all([
+    getAppSetting(db, AUTH_KEY_MODE),
+    getAppSetting(db, AUTH_KEY_ACTIVE_ACCOUNT_ID),
+  ]);
+  if (mode === 'account' && activeId) {
     await db.runAsync(
-      `INSERT INTO local_accounts
-        (id, full_name, email, password_hash, password_salt, created_at, updated_at, last_login_at, snapshot_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(email) DO UPDATE SET
-         full_name = excluded.full_name,
-         password_hash = excluded.password_hash,
-         password_salt = excluded.password_salt,
-         updated_at = excluded.updated_at,
-         last_login_at = excluded.last_login_at,
-         snapshot_json = excluded.snapshot_json`,
-      acc.id,
-      acc.fullName,
-      normalizeEmail(acc.email),
-      acc.passwordHash,
-      acc.passwordSalt,
-      acc.createdAt,
-      acc.updatedAt,
-      acc.lastLoginAt,
+      'UPDATE local_accounts SET snapshot_json = ?, updated_at = ? WHERE id = ?',
       snapshotJson,
+      new Date().toISOString(),
+      activeId,
     );
-    const saved = await getAccountRowByEmail(db, acc.email);
-    if (saved) {
-      restoredAccount = toPublicAccount(saved);
-      await setAppSetting(db, AUTH_KEY_MODE, 'account');
-      await setAppSetting(db, AUTH_KEY_ACTIVE_ACCOUNT_ID, saved.id);
-    }
+    const saved = await getAccountRowById(db, activeId);
+    if (saved) restoredAccount = toPublicAccount(saved);
   } else {
-    const [mode, activeId] = await Promise.all([
-      getAppSetting(db, AUTH_KEY_MODE),
-      getAppSetting(db, AUTH_KEY_ACTIVE_ACCOUNT_ID),
-    ]);
-    if (mode === 'account' && activeId) {
-      await db.runAsync(
-        'UPDATE local_accounts SET snapshot_json = ?, updated_at = ? WHERE id = ?',
-        snapshotJson,
-        new Date().toISOString(),
-        activeId,
-      );
-      const saved = await getAccountRowById(db, activeId);
-      if (saved) restoredAccount = toPublicAccount(saved);
-    } else {
-      await setAppSetting(db, AUTH_KEY_MODE, 'guest');
-      await deleteAppSetting(db, AUTH_KEY_ACTIVE_ACCOUNT_ID);
-    }
+    await setAppSetting(db, AUTH_KEY_MODE, 'guest');
+    await deleteAppSetting(db, AUTH_KEY_ACTIVE_ACCOUNT_ID);
   }
 
   const counts = await getWorkspaceCounts(db);
-  return { restoredAccount, counts };
+  return { restoredAccount, backupProfile: parsed.account, counts };
 }
 
 export async function recordLastRoute(db: SQLiteDatabase, route: string): Promise<void> {

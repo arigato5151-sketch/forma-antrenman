@@ -1,4 +1,5 @@
 import { sanitizeApiKey, type GeminiModelOption } from '@/ai/settings';
+import { sha256Hex } from '@/auth/crypto';
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const MODELS_TIMEOUT_MS = 15_000;
@@ -74,6 +75,11 @@ export class GeminiApiError extends Error {
 
 const modelListCache = new Map<string, { models: GeminiModelOption[]; expiresAt: number }>();
 const thinkingUnsupportedModels = new Set<string>();
+
+export function clearGeminiMemoryCache(): void {
+  modelListCache.clear();
+  thinkingUnsupportedModels.clear();
+}
 
 const EXCLUDED_MODEL_PATTERNS = [
   'embedding',
@@ -160,26 +166,18 @@ function isThinkingConfigError(status: number | undefined, message: string): boo
   return status === 400 && /thinking|unknown name|thinkingbudget|thinkinglevel/i.test(message);
 }
 
-function keyHint(cleanKey: string): string {
-  if (!cleanKey) return 'boş';
-  const prefix = cleanKey.slice(0, 4);
-  return `${prefix}… (${cleanKey.length} karakter)`;
-}
-
 function isInvalidApiKeyMessage(rawMessage?: string): boolean {
   if (!rawMessage) return false;
   return /api key not valid|api_key_invalid|invalid api key/i.test(rawMessage);
 }
 
-function formatFriendlyError(status: number, rawMessage?: string, cleanKey?: string): string {
+function formatFriendlyError(status: number, rawMessage?: string): string {
   const shortRaw = rawMessage ? rawMessage.slice(0, 220) : '';
   if (status === 400 && isInvalidApiKeyMessage(shortRaw)) {
-    const hint = cleanKey ? ` [Anahtar: ${keyHint(cleanKey)}]` : '';
-    return `API anahtarı Google tarafından geçersiz sayıldı.${hint} Google AI Studio'dan kopyaladığın anahtarı kontrol et (yeni oluşturulan anahtarların aktifleşmesi 1 dakika sürebilir). (${shortRaw})`;
+    return `API anahtarı Google tarafından geçersiz sayıldı. Google AI Studio'dan kopyaladığın anahtarı kontrol et (yeni oluşturulan anahtarların aktifleşmesi 1 dakika sürebilir). (${shortRaw})`;
   }
   if (status === 401 || status === 403) {
-    const hint = cleanKey ? ` [Anahtar: ${keyHint(cleanKey)}]` : '';
-    return `API anahtarı doğrulanamadı veya erişim izni yok (HTTP ${status}).${hint}${shortRaw ? ` (${shortRaw})` : ''}`;
+    return `API anahtarı doğrulanamadı veya erişim izni yok (HTTP ${status}).${shortRaw ? ` (${shortRaw})` : ''}`;
   }
   if (status === 404) {
     return `Seçili model bu hesapta bulunamadı.${shortRaw ? ` (${shortRaw})` : ''}`;
@@ -217,15 +215,21 @@ async function fetchWithTimeout(
     throw aborted;
   }
 
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   let onAbort: (() => void) | undefined;
 
   const racePromises: Promise<Response>[] = [
-    // Android React Native whatwg-fetch üzerinde AbortController signal askıda kalma sorununu önlemek için
-    // isteği doğrudan gönderip zaman aşımını ve iptali Promise.race ile yönet.
-    fetch(url, init),
+    // Gerçek ağ iptali için AbortController signal'i iletirken, platform fetch signal'i yoksayarsa
+    // Promise.race ile askıda kalmayı da önle.
+    fetch(url, controller ? { ...init, signal: controller.signal } : init),
     new Promise<never>((_, reject) => {
       timeoutId = setTimeout(() => {
+        try {
+          controller?.abort();
+        } catch {
+          // Yoksay.
+        }
         const err = new Error('Timeout');
         err.name = 'AbortError';
         reject(err);
@@ -237,6 +241,11 @@ async function fetchWithTimeout(
     racePromises.push(
       new Promise<never>((_, reject) => {
         onAbort = () => {
+          try {
+            controller?.abort();
+          } catch {
+            // Yoksay.
+          }
           const err = new Error('Aborted');
           err.name = 'AbortError';
           reject(err);
@@ -274,8 +283,10 @@ export async function listAvailableGeminiModels(
     throw new GeminiApiError('Devam etmek için kendi Gemini API anahtarını gir.');
   }
 
+  const cacheKey = sha256Hex(cleanKey);
+
   if (!forceRefresh) {
-    const cached = modelListCache.get(cleanKey);
+    const cached = modelListCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now() && cached.models.length > 0) {
       return cached.models;
     }
@@ -298,7 +309,7 @@ export async function listAvailableGeminiModels(
     const payload = (await response.json().catch(() => ({}))) as ListModelsResponse;
     if (!response.ok) {
       throw new GeminiApiError(
-        formatFriendlyError(response.status, payload.error?.message, cleanKey),
+        formatFriendlyError(response.status, payload.error?.message),
         response.status,
       );
     }
@@ -330,7 +341,7 @@ export async function listAvailableGeminiModels(
     }
 
     if (unique.length > 0) {
-      modelListCache.set(cleanKey, {
+      modelListCache.set(cacheKey, {
         models: unique,
         expiresAt: Date.now() + MODEL_CACHE_TTL_MS,
       });
@@ -428,7 +439,7 @@ async function callGenerateContent(
         return callGenerateContent(request, modelId, timeoutMs, false);
       }
       throw new GeminiApiError(
-        formatFriendlyError(response.status, rawMessage, cleanKey),
+        formatFriendlyError(response.status, rawMessage),
         response.status,
       );
     }
@@ -556,7 +567,7 @@ function callStreamGenerateContent(
           callStreamGenerateContent(request, modelId, timeoutMs, false).then(resolve, reject);
           return;
         }
-        fail(new GeminiApiError(formatFriendlyError(xhr.status, rawMessage, cleanKey), xhr.status));
+        fail(new GeminiApiError(formatFriendlyError(xhr.status, rawMessage), xhr.status));
         return;
       }
 
@@ -654,7 +665,7 @@ export async function createGeminiInteraction(request: GeminiRequest): Promise<G
 
   let targetModel = request.model.trim();
   if (!targetModel || targetModel === 'auto') {
-    const memCached = modelListCache.get(cleanKey);
+    const memCached = modelListCache.get(sha256Hex(cleanKey));
     const available =
       request.cachedModels && request.cachedModels.length > 0
         ? request.cachedModels

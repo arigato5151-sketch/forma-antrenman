@@ -652,11 +652,16 @@
     ]
   },
   "kettlebell-windmills": {
-    "secondaryMuscles": [
-      "erector_spinae",
-      "gluteus_maximus",
+    "primaryMuscles": [
+      "anterior_deltoid",
       "gluteus_medius",
-      "hamstrings"
+      "hamstrings",
+      "obliques"
+    ],
+    "secondaryMuscles": [
+      "adductors",
+      "erector_spinae",
+      "gluteus_maximus"
     ]
   },
   "lying-leg-raise": {

@@ -5,7 +5,7 @@
     "version": "1.1.0",
     "orientation": "portrait",
     "scheme": "forma",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true
     },
@@ -30,7 +30,8 @@
       ],
       "expo-sqlite",
       "expo-video",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true
