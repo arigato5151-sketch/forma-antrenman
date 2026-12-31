@@ -81,7 +81,7 @@ def prepare_equipment(name, scene, cam):
             'kettlebell-single-leg-deadlift': (3.55, 2.35, 1.12, -.05, 2.48),
             'back-extension': (3.7, 2.05, 1.85, -0.10, 2.48),
             'behind-the-neck-press': (4,3,1.5,.177,2.85),
-            'bent-knee-copenhagen-raises': (-4,2.8,2.15,.17,2.4),
+            'bent-knee-copenhagen-raises': (3.8, 2.1, 1.35, 0.08, 2.38),
             'copenhagen-plank-raises': (-4,2.8,2.15,.17,2.4),
             'pilates-side-bend': (4,-1.17,1.2,.22,2.48),
             'close-grip-ez-bar-bench-press': (4.0, 1.45, 1.80, .06, 2.46),
@@ -163,11 +163,18 @@ def add_props(name, scene):
     if name in ('bent-knee-copenhagen-raises','copenhagen-plank-raises'):
         top = scene.objects['Cube']
         y = top.location.y
-        top.scale = (.296,.285,.06)
-        top.location.z = .105 if name.startswith('bent') else .126
-        for x in (-.11,.11):
-            box((x,y,-.067),(.045,.046,.323))
-            box((x,y,-.226),(.065,.265,.035),rubber)
+        if name == 'bent-knee-copenhagen-raises':
+            top.scale = (.58, .285, .06)
+            top.location = (-.18, y, .105)
+            for x in (-.40, .06):
+                box((x,y,-.067),(.045,.046,.323))
+                box((x,y,-.226),(.065,.265,.035),rubber)
+        else:
+            top.scale = (.296,.285,.06)
+            top.location.z = .126
+            for x in (-.11,.11):
+                box((x,y,-.067),(.045,.046,.323))
+                box((x,y,-.226),(.065,.265,.035),rubber)
     if name == 'handstand-push-ups':
         box((0,.231,.045),(1.02,.045,2.23))
         box((0,-.04,-.966),(1.02,.58,.032),rubber)

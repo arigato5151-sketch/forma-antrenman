@@ -835,7 +835,7 @@ def special(u):
     if stretch:
         if "low" in name:
             P = V((0, -0.347 + 0.33 * u, -0.143 + 0.115 * u))
-            pitch = 0.776 + 0.536 * u
+            pitch = 0.96 + 0.48 * u
         else:
             phi = 0.16 + 0.56 * u
             P = V((0, 0.06 - 0.45 * sin(phi), -0.45 + 0.45 * cos(phi)))
@@ -857,7 +857,7 @@ def special(u):
                     -0.929 * u if "low" in name else 0,
                 )
             else:
-                limbs(s, P, rx(atan2(-P.y, 0.45 + P.z)), rx(pi / 2), rx(pi / 2))
+                limbs(s, P, rx(atan2(-P.y, 0.45 + P.z)), rx(pi / 2), rx(pi) if "low" in name else rx(pi / 2))
         elif chair_move:
             limbs(s, P, rx(-pi / 2), rx(0), rx(0))
         else:
@@ -865,7 +865,10 @@ def special(u):
         A = P + B @ V((s * 0.212, 0.025, 0.535))
         H = P + B @ V((-s * 0.071, -0.226, 0.451))
         if stretch:
-            H = P + B @ V((s * 0.214, -0.066, 0.156))
+            if name == "low-lunge-to-half-split":
+                H = V((s * 0.23, -0.72 + 0.18 * u, -0.44))
+            else:
+                H = P + B @ V((s * 0.214, -0.066, 0.156))
         if "crunch" in name:
             H = P + B @ V((s * 0.145, -0.114, 0.675))
         if name == "nordic-hamstring-curl":
@@ -873,7 +876,7 @@ def special(u):
             H_ready = P + B @ V((s * 0.18, -0.24, 0.44))
             H_catch = V((s * 0.24, A.y - 0.14, -0.54))
             H = H_ready.lerp(H_catch, catch)
-        hold(s, A, H, B @ V((s * 0.676, 0.14, -1)), B, pi / 2)
+        hold(s, A, H, V((s * 0.35, 1.0, 0.25)) if name == "low-lunge-to-half-split" else B @ V((s * 0.676, 0.14, -1)), B, pi / 2)
         if name == "cable-crunch":
             top = V((0, -1.139, 1.141))
             center = H.copy()

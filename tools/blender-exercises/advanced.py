@@ -361,10 +361,19 @@ def other_camera():
                 return V((0, -0.05, 0.34)), 2.30
             cam.location = (4.3, -1.15, .88)
             return V((0,.05,.47)), 2.23 if name != "bear-crawl" else 1.86
+        if name == "worlds-greatest-stretch":
+            cam.location = (3.85, -1.65, 1.35)
+            return V((0, -0.05, 0.34)), 2.48
         if name.startswith("downward") or name == "pike-push-ups":
             if name == "downward-dog-to-knee-drive":
                 cam.location = (3.4, -2.5, 0.85)
                 return V((0, -0.05, 0.35)), 2.46
+            if name == "downward-dog-pedal":
+                cam.location = (3.45, 2.55, 1.15)
+                return V((0, 0.05, 0.42)), 2.15
+            if name == "downward-dog-to-low-lunge":
+                cam.location = (3.4, 2.2, 1.05)
+                return V((0, -0.05, 0.34)), 2.28
             cam.location = (4.32, -.97, .86)
             return V((0, 0, .43)), 2.16
         if name in ("wall-push-ups", "handstand-push-ups"):
@@ -435,12 +444,13 @@ def floor_motion(u):
     B = T
     P = V((0, 0.853, 0.154 + (0.392 if raised else 0))) + T @ V((0, 0, 0.85))
     if name == "worlds-greatest-stretch":
-        progress = min(1., u/.72)
-        step = .75*progress + .25*sm(progress)
-        lift = .175*sin(pi*step)**2
-        T = rx(pi/2 - .269 - lift/.80)
-        P = V((0,.853,.163)) + T @ V((0,0,.85))
-        B = rx(pi/2 - .269 + lift/.52)
+        step = sm(u / 0.42)
+        dip_el = sin(pi * phase(u, 0.36, 0.68))
+        rot = phase(u, 0.60, 1.00)
+        lift = 0.14 * sin(pi * step) ** 2
+        T = rx(pi / 2 - 0.25 - lift / 0.85)
+        P = V((0, 0.853, 0.155 - 0.04 * dip_el)) + T @ V((0, 0, 0.85))
+        B = rx(pi / 2 - 0.24 + lift / 0.55) @ rz(1.05 * rot)
     wy = -0.468
     if quad:
         P = V((0, 0.231, 0.534 if not crawl else 0.598))
@@ -494,7 +504,10 @@ def floor_motion(u):
                     else .79 - (.74 if upward else .445)*u)
             T = rx(pi/2 - bend)
             P = V((0, .704, .153)) + T @ V((0, 0, .85))
-            wy = -.49 if pike else -.695
+            wy = -.49 if pike else (-.68 if name == "downward-dog-to-low-lunge" else -.695)
+            if name == "downward-dog-to-low-lunge":
+                P.y += 0.08 * u
+                P.z += 0.04 * u
             length = .5678 - (.255*u if pike else 0)
             torso = hypot(.535, .025)
             depth, rise = P.y - wy, P.z - .044
@@ -567,8 +580,8 @@ def floor_motion(u):
             if name == "downward-dog-to-upward-dog":
                 foot = rx(.96 + 1.23*u)
             if name == "downward-dog-to-low-lunge" and s < 0:
-                thigh = rx(pi/2 - bend - .67*u)
-                shin = rx(pi/2 - bend + .43*u)
+                thigh = rx((pi / 2 - bend) * (1 - u) + 1.08 * u)
+                shin = rx((pi / 2 - bend) * (1 - u) + 1.22 * u)
         if quad:
             thigh = rx(0)
             shin = rx(pi / 2 + .224)
@@ -648,12 +661,12 @@ def floor_motion(u):
             pitch = max(1.54*(1-step), lower-.45)
             limbs(s,P,turn @ rx(angle),turn @ rx(lower),turn @ rx(pitch))
         elif name == "downward-dog-pedal":
-            solve_leg(s, P + V((s*.113,0,0)), V((0,.63+.049*pedal,.095+.088*pedal)), .18+.98*pedal)
+            solve_leg(s, P + V((s * 0.113, 0, 0)), V((0, 0.65 - 0.08 * pedal, 0.085 + 0.145 * pedal)), 0.12 + 1.25 * pedal)
         elif name == "downward-dog-to-low-lunge" and s > 0:
             solve_leg(
                 s,
                 P + V((s * 0.113, 0, 0)),
-                V((0, 0.704 - 1.324 * u, 0.132 - 0.04 * u + 0.159 * sin(pi * u))),
+                V((0, 0.704 - 1.224 * u, 0.132 - 0.042 * u + 0.16 * sin(pi * u))),
                 1.52 * (1 - u),
             )
         else:
@@ -698,9 +711,17 @@ def floor_motion(u):
             else:
                 W = V((-0.267, -0.32, 0.044))
         if name == "worlds-greatest-stretch" and s > 0:
-            turn = phase(u,.49,1)
-            W = A + V((.055+.48*sin(2.97*turn), .024, -.503*cos(2.97*turn)))
-            hand = Matrix.Rotation(-2.97*turn,3,"Y") @ rx(1.24*turn) @ hand
+            W_start = V((0.267, -0.48, 0.044))
+            W_dip = V((0.18, -0.48, 0.14))
+            W_top = A + V((0.12, -0.04, 0.56))
+            W_low = W_start.lerp(W_dip, dip_el)
+            W = W_low.lerp(W_top, rot)
+            hand = rx(-pi / 2) @ rz(-s * pi / 2)
+        if name == "worlds-greatest-stretch" and s < 0:
+            W = V((-0.24, -0.48, 0.044))
+            hand = rx(-pi / 2) @ rz(-s * pi / 2)
+        if name == "downward-dog-to-low-lunge":
+            W = V((s * 0.267, -0.68, 0.044))
         if name == "superman":
             W = A + V((s * 0.033, -0.548, 0.113 * u))
             hand = None
@@ -1002,6 +1023,27 @@ def lateral_floor(u):
     B = Matrix.Rotation(-pi / 2, 3, "Y") @ rx(pi / 2)
     if raised:
         B = rx(-0.332 * (1 - u)) @ B
+    if name == "bent-knee-copenhagen-raises":
+        P = V((0, 0, 0.16 + 0.025 * u))
+        B = rx(-0.08) @ Matrix.Rotation(-pi / 2, 3, "Y") @ rx(pi / 2)
+        pose_torso(P, B)
+        for s in (-1, 1):
+            if s > 0:
+                hip_top = P + V((0, 0, 0.113))
+                knee_top = V((0.0, 0.445, 0.195))
+                ankle_top = V((-0.398, 0.465, 0.175))
+                T_bk = V((0.034, 0, -0.45)).rotation_difference(knee_top - hip_top).to_matrix()
+                L_bk = V((0.029, 0, -0.40)).rotation_difference(ankle_top - knee_top).to_matrix()
+                limbs(s, P + V((-0.113, 0, 0.113)), T_bk, L_bk, L_bk)
+            else:
+                hip_bot = P + V((0, 0, -0.113))
+                ankle_bot = V((0.06, 0.83, -0.16 + 0.20 * u))
+                T_bk = L_bk = V((-0.034, 0, -0.45)).rotation_difference((ankle_bot - hip_bot).normalized()).to_matrix()
+                limbs(s, P + V((0.113, 0, -0.113)), T_bk, L_bk, L_bk)
+            A = P + B @ V((s * 0.212, 0.025, 0.535))
+            H = V((-0.186, -0.703, -0.137)) if s < 0 else P + B @ V((0.213, -0.124, 0.063))
+            grip_load(s, A, H, B)
+        return
     if name == "pilates-kneeling-side-kick":
         P.z = 0.36
         B = rx(-0.327) @ B
@@ -1223,6 +1265,10 @@ def more_camera():
         cam.location = (2.6, -3.5, 1.35)
     if "landmine" in name:
         cam.location = (4.36, -1.246, 1.27)
+    if name == "medicine-ball-slam":
+        cam.location = (2.35, -3.75, 1.15)
+    if name == "plyo-lunge":
+        cam.location = (3.4, -2.5, 1.15)
     return V(
         (
             0,
@@ -1266,6 +1312,34 @@ def more_motion(u):
     elif jump:
         if name == "jumping-jacks":
             P.z = 0.151 * sin(pi * u) - 0.061 * u
+        elif name == "jump-squat":
+            t_js = (i - 1) / 96.0
+            if t_js < 0.26:
+                bend = 1.0 - sm(t_js / 0.26)
+            elif t_js < 0.64:
+                bend = 0.0
+            elif t_js < 0.84:
+                bend = sm((t_js - 0.64) / 0.20)
+            else:
+                bend = 1.0
+            flight_js = (0.36 * (sin(pi * (t_js - 0.24) / 0.42) ** 1.5)) if (0.24 <= t_js <= 0.66) else 0.0
+            thigh = -1.28 * bend
+            shin = 0.62 * bend
+            P = V(
+                (
+                    0,
+                    0.45 * sin(-thigh) - 0.4 * sin(shin),
+                    0.45 * cos(thigh) + 0.4 * cos(shin) - 0.85 + flight_js,
+                )
+            )
+            B = rx(0.38 * bend)
+        elif name == "plyo-lunge":
+            t_pl = (i - 1) / 96.0
+            c_pl = cos(2 * pi * t_pl)
+            land_pl = abs(c_pl) ** 1.3
+            flight_pl = 0.30 * (sin(2 * pi * t_pl) ** 2)
+            P = V((0, 0, -0.38 * land_pl + flight_pl))
+            B = rx(0.16 * land_pl)
         else:
             box = name == "box-jump"
             air = phase(u, 0.22, 0.80) if box else phase(u, 0.258, 0.992)
@@ -1287,11 +1361,6 @@ def more_motion(u):
                 )
             )
             B = rx(0.562 * bend)
-        if name == "plyo-lunge":
-            switch = phase(u, 0.264, 0.736)
-            flight = 0.241 * sin(pi * switch)
-            P = V((0, 0, -0.37 + 0.335 * sin(pi * u) + flight))
-            B = rx(0.197 * (1 - sin(pi * u)))
     elif wind:
         if name == "kettlebell-windmills":
             P = V((0.06 * u, 0, 0.0))
@@ -1320,10 +1389,23 @@ def more_motion(u):
         segment(
             "seat", P + V((-0.193, 0, -0.159)), P + V((0.193, 0, -0.159)), 0.052, black
         )
+    elif name == "medicine-ball-slam":
+        slam = sm(u / 0.72)
+        rel = sm((u - 0.65) / 0.35)
+        bend = 0.92 * sm(u / 0.78)
+        thigh = -bend
+        shin = 0.42 * bend
+        P = V(
+            (
+                0,
+                0.45 * sin(bend) - 0.4 * sin(shin),
+                0.45 * cos(bend) + 0.4 * cos(shin) - 0.85,
+            )
+        )
+        B = rx(0.88 * sm(u / 0.78))
     elif name in (
         "ski-erg",
         "battle-rope-double-slam",
-        "medicine-ball-slam",
         "t-bar-row",
         "sled-row",
     ):
@@ -1345,7 +1427,13 @@ def more_motion(u):
             else 0.853 * u
         )
     elif name == "medicine-ball-side-throw":
-        B = rz(1.116 * w)
+        bend = 0.22 - 0.12 * u
+        thigh = -bend
+        shin = 0.35 * bend
+        P = V((0, 0, 0.45 * cos(bend) + 0.4 * cos(shin) - 0.85))
+        torso_yaw = -1.25 + 2.35 * u
+        B = rz(torso_yaw) @ rx(0.18 * (1 - u))
+        piv = sm((u - 0.25) / 0.65)
     elif turk:
         sit = phase(u, 0, 0.39)
         kneel = phase(u, 0.225, 0.715)
@@ -1366,18 +1454,23 @@ def more_motion(u):
             R = rx(0.32 - 0.92 * u)
         if name == "rowing-machine":
             solve_leg(s, P + V((s * 0.113, 0, 0)), V((0, -0.706, -0.159)), -0.79)
+        elif name == "medicine-ball-side-throw":
+            if s > 0:
+                T_st = rz(0.25 + 0.30 * u) @ T
+                L_st = rz(0.25 + 0.30 * u) @ L
+                limbs(s, P, T_st, L_st, rz(0.25 + 0.30 * u))
+            else:
+                T_st = rz(0.75 * piv) @ T
+                L_st = rz(0.75 * piv) @ L
+                limbs(s, P, T_st, L_st, rz(0.75 * piv) @ rx(0.58 * piv))
         elif name == "plyo-lunge":
+            stride = -s * 0.40 * c_pl + s * 0.16 * sin(2 * pi * t_pl)
+            fz = -0.85 + flight_pl + 0.08 * max(0.0, stride / 0.40)
             solve_leg(
                 s,
                 P + V((s * 0.113, 0, 0)),
-                V(
-                    (
-                        0,
-                        s * 0.326 * (1 - 2 * switch),
-                        -0.85 + flight + 0.06 * max(0, s * (1 - 2 * switch)),
-                    )
-                ),
-                1.061 * max(0, s * (1 - 2 * switch)),
+                V((0, stride, fz)),
+                1.05 * max(0.0, stride / 0.40),
             )
         elif turk:
             if s > 0:
@@ -1413,6 +1506,19 @@ def more_motion(u):
                         -0.618 * cos(0.175 + 2.733 * u),
                     )
                 )
+            elif name == "jump-squat":
+                if t_js < 0.48:
+                    t_arm = -0.85 + 3.50 * sm(t_js / 0.48)
+                elif t_js < 0.86:
+                    t_arm = 2.65 - 3.50 * sm((t_js - 0.48) / 0.38)
+                else:
+                    t_arm = -0.85
+                H = A + V((s * 0.13, -0.58 * sin(t_arm), -0.58 * cos(t_arm)))
+            elif name == "plyo-lunge":
+                # Ters kol-bacak koşucu salınımı (baş üstünde kalkık değil)
+                arm_fwd = s * c_pl
+                H = A + V((s * 0.08, 0.24 * arm_fwd - 0.04, -0.32 - 0.14 * arm_fwd + 0.08 * (sin(2 * pi * t_pl) ** 2)))
+                pole = V((s * 0.35, 1.0, -0.45))
             else:
                 t = 0.064 + 2.527 * phase(u, 0.018, 0.58)
                 H = A + V((s * 0.11, -0.612 * sin(t), -0.612 * cos(t)))
@@ -1476,26 +1582,29 @@ def more_motion(u):
                     )
             segment("handle", H, (-H.x, H.y, H.z), 0.018)
         elif name in ("battle-rope-double-slam", "ski-erg", "medicine-ball-slam"):
-            t = 2.852 - 2.527 * u
-            H = A + V((s * 0.046, -0.595 * sin(t), -0.595 * cos(t)))
-            if name == "ski-erg":
-                segment(s, H, (s * 0.412, -0.858, 1.34))
-            elif name == "battle-rope-double-slam":
-                last = H
-                for j in range(1, 14):
-                    f = j / 13
-                    point = H.lerp(V((s * 0.31, -2, -0.893)), f) + V(
-                        (0, 0, 0.269 * sin(8 * f - 5 * u) * sin(pi * f))
-                    )
-                    segment((s, j), last, point, 0.023, black)
-                    last = point
+            if name == "medicine-ball-slam":
+                t = 2.95 - 2.65 * slam
+                H = A + V((s * 0.154, -0.595 * sin(t), -0.595 * cos(t)))
+                ball_pos = V((0, H.y, H.z)).lerp(V((0, -0.42, -0.804)), rel)
+                prop("ball", ball_pos, 0.151)
             else:
-                H.x = s * 0.154
-                prop("ball", (0, H.y, H.z), 0.151)
+                t = 2.852 - 2.527 * u
+                H = A + V((s * 0.046, -0.595 * sin(t), -0.595 * cos(t)))
+                if name == "ski-erg":
+                    segment(s, H, (s * 0.412, -0.858, 1.34))
+                else:
+                    last = H
+                    for j in range(1, 14):
+                        f = j / 13
+                        point = H.lerp(V((s * 0.31, -2, -0.893)), f) + V(
+                            (0, 0, 0.269 * sin(8 * f - 5 * u) * sin(pi * f))
+                        )
+                        segment((s, j), last, point, 0.023, black)
+                        last = point
         elif name == "medicine-ball-side-throw":
-            C = B @ V((0, -0.453 - 0.137 * u, 0.431))
+            C = P + B @ V((0, -0.44 - 0.14 * u, 0.28 + 0.18 * u))
             H = C + B @ V((s * 0.158, 0, 0))
-            prop("ball", C + B @ V((0, -0.503 * phase(u, 0.835, 1), 0)), 0.155)
+            prop("ball", C + B @ V((0, -0.52 * phase(u, 0.80, 1.0), 0)), 0.155)
         elif name == "plate-pinch":
             H = A + V((s * 0.16, -0.05, -0.61 + 0.06 * u))
             C = H - V((0, 0, 0.125))

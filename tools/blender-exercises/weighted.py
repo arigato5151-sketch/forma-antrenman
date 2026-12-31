@@ -266,7 +266,20 @@ def animate_weighted(u):
     else:
         dip = 0
     if name == "push-jerk":
-        dip = 0.63 * sin(pi * min(1, u * 2.35)) + 0.44 * max(0, min(1, (u - 0.56) / 0.36))
+        # 96 karelik tam Olimpik Push Jerk döngüsü: f1 omuz -> dip/itiş -> f49 çeyrek squat yakalama -> f73 tam dik doğrulma -> iniş
+        t_pj = (i - 1) / 96.0
+        dip1 = 0.55 * sin(pi * min(1.0, t_pj / 0.26))
+        catch_q = 0.85 * sm((t_pj - 0.30) / 0.16) * (1.0 - sm((t_pj - 0.54) / 0.16))
+        q_pj = max(dip1, catch_q)
+        dip = q_pj
+        if t_pj < 0.18:
+            bar_t_pj = 0.0
+        elif t_pj < 0.46:
+            bar_t_pj = sm((t_pj - 0.18) / 0.28)
+        elif t_pj < 0.76:
+            bar_t_pj = 1.0
+        else:
+            bar_t_pj = 1.0 - sm((t_pj - 0.76) / 0.24)
     angle = (
         pi / 2
         if chair or horizontal
@@ -274,6 +287,8 @@ def animate_weighted(u):
         if name == "pendlay-row"
         else 0.48
         if bent and not supported
+        else (0.85 * q_pj)
+        if name == "push-jerk"
         else dip
     )
     lower = (
@@ -283,6 +298,8 @@ def animate_weighted(u):
         if name == "pendlay-row"
         else 0.24
         if bent and not supported
+        else (0.32 * q_pj)
+        if name == "push-jerk"
         else dip * 0.78
     )
     P = (
@@ -407,8 +424,10 @@ def animate_weighted(u):
             else:
                 behind = name == "behind-the-neck-press"
                 t = (
-                    max(0, (u - 0.30) / 0.70)
-                    if name in ("push-jerk", "push-press")
+                    bar_t_pj
+                    if name == "push-jerk"
+                    else max(0, (u - 0.30) / 0.70)
+                    if name == "push-press"
                     else u
                 )
                 delta = V(
