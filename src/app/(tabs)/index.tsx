@@ -118,7 +118,7 @@ export default function LibraryScreen() {
           href={account ? '/(tabs)/settings' : { pathname: '/auth', params: { intent: 'link' } }}
           asChild
         >
-          <Pressable accessibilityRole="button" style={[styles.accountPill, account && styles.accountPillActive]}>
+          <Pressable accessibilityRole="button" style={StyleSheet.flatten([styles.accountPill, account && styles.accountPillActive])}>
             <Text style={[styles.accountPillText, account && styles.accountPillTextActive]} numberOfLines={1}>
               {account ? `● ${firstName || 'Hesabım'}` : 'Misafir · Hesap aç'}
             </Text>
