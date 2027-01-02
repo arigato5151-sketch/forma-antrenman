@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hesap ve Veri Silme · Forma Antrenman</title>
+  <meta name="description" content="Forma Antrenman bulut hesabı ve tüm ilişkili verileri kalıcı olarak silme sayfası." />
+  <style>
+    :root {
+      --bg: #171719;
+      --surface: #242427;
+      --dark: #202023;
+      --line: #36363A;
+      --ink: #F4F3F1;
+      --muted: #AAA9AE;
+      --accent: #C6F36B;
+      --danger: #C54E44;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+    }
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 36px 20px 64px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--ink);
+    }
+    .mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--bg);
+      font-weight: 900;
+      font-size: 18px;
+      display: grid;
+      place-items: center;
+    }
+    .word {
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      font-size: 13px;
+    }
+    .navlinks { display: flex; gap: 12px; font-size: 13px; }
+    .navlinks a { color: var(--accent); text-decoration: none; font-weight: 700; }
+    h1 { font-size: clamp(26px, 5vw, 36px); margin: 0 0 8px; line-height: 1.15; }
+    .meta { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 22px;
+      margin-bottom: 18px;
+    }
+    h2 { font-size: 18px; margin: 0 0 10px; color: var(--accent); }
+    p, li { font-size: 14px; color: #E3E2E0; margin: 0 0 10px; }
+    ul, ol { margin: 0 0 10px; padding-left: 20px; }
+    label { display: block; font-size: 12px; font-weight: 800; margin: 12px 0 6px; color: var(--ink); }
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--dark);
+      color: var(--ink);
+      font-size: 14px;
+    }
+    input:focus { outline: none; border-color: var(--accent); }
+    button {
+      margin-top: 16px;
+      width: 100%;
+      padding: 13px 16px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--danger);
+      color: #fff;
+      font-weight: 900;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .notice {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      display: none;
+    }
+    .notice.ok { display: block; background: rgba(198, 243, 107, 0.14); color: var(--accent); }
+    .notice.err { display: block; background: rgba(197, 78, 68, 0.22); color: #FFB4AC; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+    th, td { border: 1px solid var(--line); padding: 10px; text-align: left; }
+    th { background: var(--dark); color: var(--accent); }
+    a { color: var(--accent); }
+    footer {
+      margin-top: 32px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="topbar">
+      <a class="brand" href="./index.html">
+        <div class="mark">F</div>
+        <div class="word">FORMA ANTRENMAN</div>
+      </a>
+      <div class="navlinks">
+        <a href="./privacy.html">Gizlilik Politikası</a>
+        <a href="#en">English</a>
+      </div>
+    </div>
+
+    <h1>Hesap ve Veri Silme</h1>
+    <div class="meta">Uygulama: <strong>Forma Antrenman</strong> (<code>com.forma.antrenman</code>)</div>
+
+    <div class="card">
+      <h2>Yöntem 1 · Uygulama İçinden Silme</h2>
+      <ol>
+        <li>Forma Antrenman uygulamasını açın ve <strong>Ayarlar</strong> sekmesine gidin.</li>
+        <li><strong>Bulut hesabı bağlı</strong> kartında <strong>Bulut hesabını sil</strong> düğmesine dokunun.</li>
+        <li>Onay kutusunda <strong>Evet, kalıcı olarak sil</strong> seçeneğini onaylayın.</li>
+      </ol>
+      <p>Bu işlem bulut hesabınızı ve sunucudaki tüm kayıtlarınızı anında ve geri döndürülemez biçimde siler.</p>
+    </div>
+
+    <div class="card">
+      <h2>Yöntem 2 · Web Üzerinden Kalıcı Hesap Silme</h2>
+      <p>Uygulamaya erişiminiz yoksa aşağıdaki form üzerinden bulut hesabınızla kimliğinizi doğrulayarak hesabınızı ve tüm bulut verilerinizi anında silebilirsiniz.</p>
+      <form id="deleteForm">
+        <label for="email">E-posta adresi / Email</label>
+        <input id="email" type="email" autocomplete="email" required placeholder="ornek@posta.com" />
+
+        <label for="password">Şifre / Password</label>
+        <input id="password" type="password" autocomplete="current-password" required placeholder="Bulut hesabı şifreniz" />
+
+        <label for="confirmText">Onay için <code>SİL</code> (veya <code>DELETE</code>) yazın</label>
+        <input id="confirmText" type="text" required placeholder="SİL" />
+
+        <button id="submitBtn" type="submit">Hesabımı ve Tüm Bulut Verilerimi Kalıcı Olarak Sil</button>
+      </form>
+      <div id="statusNotice" class="notice" role="status"></div>
+    </div>
+
+    <div class="card">
+      <h2>Silinen ve Saklanan Veriler</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Veri Kategorisi</th>
+            <th>İşlem</th>
+            <th>Saklama Süresi</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Kimlik bilgileri (e-posta, şifre özeti, oturumlar)</td>
+            <td>Kalıcı olarak silinir (<code>auth.users</code>)</td>
+            <td>0 gün (anında)</td>
+          </tr>
+          <tr>
+            <td>Profil bilgisi (ad soyad)</td>
+            <td>Kalıcı olarak silinir (<code>profiles</code>)</td>
+            <td>0 gün (anında)</td>
+          </tr>
+          <tr>
+            <td>Programlar, günler, egzersizler, antrenman oturumları, setler ve slotlar</td>
+            <td>Kalıcı olarak silinir (<code>ON DELETE CASCADE</code>)</td>
+            <td>0 gün (anında)</td>
+          </tr>
+          <tr>
+            <td>Favoriler, egzersiz notları ve AI günlük kullanım sayaçları</td>
+            <td>Kalıcı olarak silinir</td>
+            <td>0 gün (anında)</td>
+          </tr>
+          <tr>
+            <td>Cihazdaki yerel SQLite verileri</td>
+            <td>Uygulama kaldırıldığında veya verileri temizlendiğinde silinir</td>
+            <td>Yalnızca cihazınızda</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card" id="en">
+      <h2>English · Account &amp; Data Deletion</h2>
+      <p>You can permanently delete your optional Forma Antrenman cloud account (<code>com.forma.antrenman</code>) and all associated server-side data either inside the app (<em>Settings → Bulut hesabı bağlı → Bulut hesabını sil</em>) or using the form above (type <code>DELETE</code> in the confirmation field).</p>
+      <p>Upon confirmation, your authentication account, profile, synced training programs, workout sessions, sets, notes, favorites, and daily AI usage counters are deleted immediately via cascading deletion. No account data is retained after deletion.</p>
+      <p>Need help? Open a support issue at <a href="https://github.com/arigato5151-sketch/forma-antrenman/issues" target="_blank" rel="noopener noreferrer">github.com/arigato5151-sketch/forma-antrenman/issues</a>.</p>
+    </div>
+
+    <footer>
+      © Forma Antrenman · <code>com.forma.antrenman</code> · <a href="./privacy.html">Gizlilik Politikası</a>
+    </footer>
+  </main>
+
+  <script>
+    const SUPABASE_URL = 'https://lvrlpftfiwpbcunkgnad.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Ja8Q8NfcFSbxO4MZ60JshQ_F7zBKu0y';
+
+    const form = document.getElementById('deleteForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const notice = document.getElementById('statusNotice');
+
+    function showNotice(kind, message) {
+      notice.className = 'notice ' + kind;
+      notice.textContent = message;
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      notice.className = 'notice';
+      notice.textContent = '';
+
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const confirmRaw = document.getElementById('confirmText').value.trim().toUpperCase();
+
+      if (confirmRaw !== 'SİL' && confirmRaw !== 'SIL' && confirmRaw !== 'DELETE') {
+        showNotice('err', 'Lütfen onay alanına SİL veya DELETE yazın.');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Kimlik doğrulanıyor ve hesap siliniyor...';
+
+      try {
+        const authRes = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: SUPABASE_PUBLISHABLE_KEY,
+          },
+          body: JSON.stringify({ email, password }),
+        });
+
+        const authData = await authRes.json().catch(() => ({}));
+        if (!authRes.ok || !authData.access_token) {
+          throw new Error(authData.error_description || authData.msg || 'E-posta veya şifre doğrulanamadı.');
+        }
+
+        const delRes = await fetch(SUPABASE_URL + '/functions/v1/delete-account', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: SUPABASE_PUBLISHABLE_KEY,
+            Authorization: 'Bearer ' + authData.access_token,
+          },
+          body: JSON.stringify({ confirm: 'DELETE' }),
+        });
+
+        const delData = await delRes.json().catch(() => ({}));
+        if (!delRes.ok || !delData.deleted) {
+          throw new Error(delData.error || 'Hesap silme işlemi tamamlanamadı.');
+        }
+
+        form.reset();
+        showNotice('ok', 'Bulut hesabınız ve tüm ilişkili bulut verileriniz kalıcı olarak silindi. / Your cloud account and all associated data have been permanently deleted.');
+      } catch (err) {
+        showNotice('err', err && err.message ? err.message : 'İşlem sırasında bir hata oluştu.');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Hesabımı ve Tüm Bulut Verilerimi Kalıcı Olarak Sil';
+      }
+    });
+  </script>
+</body>
+</html>

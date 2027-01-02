@@ -8,6 +8,7 @@ import { exportCurrentBackup } from '@/auth/auth';
 import { exportBackupToFile, makeBackupFilename } from '@/auth/backupFile';
 import { useAuth } from '@/auth/provider';
 import { useBackupImport, type RestoreBackupResult } from '@/auth/useBackupImport';
+import { ACCOUNT_DELETION_URL, PRIVACY_POLICY_URL } from '@/cloud/sync';
 import { testGeminiConnection } from '@/ai/gemini';
 import {
   clearGeminiApiKey,
@@ -67,6 +68,7 @@ export default function SettingsScreen() {
     cloudSignIn,
     cloudSignOut,
     cloudResetPassword,
+    cloudDeleteAccount,
     syncNow,
   } = useAuth();
   const [cloudTab, setCloudTab] = useState<'signin' | 'signup'>('signin');
@@ -75,6 +77,7 @@ export default function SettingsScreen() {
   const [cloudPassword, setCloudPassword] = useState('');
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudNotice, setCloudNotice] = useState<StatusNotice>(null);
+  const [deleteCloudConfirm, setDeleteCloudConfirm] = useState(false);
   const [accountNotice, setAccountNotice] = useState<StatusNotice>(null);
   const [accountBusyState, setAccountBusy] = useState(false);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
@@ -404,6 +407,7 @@ export default function SettingsScreen() {
   const handleCloudSignOut = async () => {
     setCloudBusy(true);
     setCloudNotice(null);
+    setDeleteCloudConfirm(false);
     try {
       await cloudSignOut();
       setCloudNotice({ kind: 'ok', message: 'Bulut oturumu kapatıldı. Yerel verilerin cihazında güvende.' });
@@ -411,6 +415,26 @@ export default function SettingsScreen() {
       setCloudNotice({
         kind: 'error',
         message: error instanceof Error ? error.message : 'Çıkış yapılamadı.',
+      });
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleCloudDeleteAccount = async () => {
+    setCloudBusy(true);
+    setCloudNotice(null);
+    try {
+      await cloudDeleteAccount();
+      setDeleteCloudConfirm(false);
+      setCloudNotice({
+        kind: 'ok',
+        message: 'Bulut hesabın ve buluttaki tüm verilerin kalıcı olarak silindi. Cihazdaki yerel kayıtların korundu.',
+      });
+    } catch (error) {
+      setCloudNotice({
+        kind: 'error',
+        message: error instanceof Error ? error.message : 'Bulut hesabı silinemedi. Tekrar dene.',
       });
     } finally {
       setCloudBusy(false);
@@ -488,11 +512,48 @@ export default function SettingsScreen() {
                   accessibilityRole="button"
                   disabled={cloudBusy}
                   onPress={() => void handleCloudSignOut()}
+                  style={[styles.secondaryButton, cloudBusy && styles.disabled]}
+                >
+                  <Text style={styles.secondaryButtonText}>Buluttan çık</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={cloudBusy}
+                  onPress={() => {
+                    setCloudNotice(null);
+                    setDeleteCloudConfirm((prev) => !prev);
+                  }}
                   style={[styles.dangerButton, cloudBusy && styles.disabled]}
                 >
-                  <Text style={styles.dangerButtonText}>Buluttan çık</Text>
+                  <Text style={styles.dangerButtonText}>Bulut hesabını sil</Text>
                 </Pressable>
               </View>
+              {deleteCloudConfirm ? (
+                <View style={styles.confirmBox}>
+                  <Text style={styles.confirmTitle}>Kalıcı hesap silme onayı</Text>
+                  <Text style={styles.confirmText}>
+                    Bulut hesabın, profilin ve buluttaki tüm program/antrenman kayıtların kalıcı olarak silinir. Bu işlem geri alınamaz.
+                  </Text>
+                  <View style={styles.actionsRow}>
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={cloudBusy}
+                      onPress={() => void handleCloudDeleteAccount()}
+                      style={[styles.dangerButton, cloudBusy && styles.disabled]}
+                    >
+                      <Text style={styles.dangerButtonText}>Evet, kalıcı olarak sil</Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={cloudBusy}
+                      onPress={() => setDeleteCloudConfirm(false)}
+                      style={[styles.secondaryButton, cloudBusy && styles.disabled]}
+                    >
+                      <Text style={styles.secondaryButtonText}>Vazgeç</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : null}
             </>
           ) : (
             <>
@@ -1080,11 +1141,31 @@ export default function SettingsScreen() {
           <LicenseLink label="The Unlicense metni" url={freeLicenseUrl} />
         </View>
 
+        <Text style={styles.sectionTitle}>Gizlilik ve hesap hakları</Text>
+        <View style={styles.licenseCard}>
+          <Text style={styles.licenseSource}>GİZLİLİK VE VERİ KONTROLÜ</Text>
+          <Text style={styles.cardTitle}>Gizlilik politikası ve hesap silme</Text>
+          <Text style={styles.cardBody}>
+            Forma reklam, izleyici veya veri satışı içermez. İsteğe bağlı bulut hesabını ve tüm bulut verilerini uygulama içinden veya web sayfasından istediğin zaman kalıcı olarak silebilirsin.
+          </Text>
+          <LicenseLink label="Gizlilik Politikası (Privacy Policy)" url={PRIVACY_POLICY_URL} />
+          <LicenseLink label="Hesap ve Veri Silme Sayfası" url={ACCOUNT_DELETION_URL} />
+        </View>
+
         <View style={styles.aboutCard}>
           <Text style={styles.sectionTitle}>Uygulama bilgisi</Text>
-          <View style={styles.aboutRow}><Text style={styles.aboutLabel}>Sürüm</Text><Text style={styles.aboutValue}>{Constants.expoConfig?.version ?? '1.1.0'}</Text></View>
+          <View style={styles.aboutRow}><Text style={styles.aboutLabel}>Sürüm</Text><Text style={styles.aboutValue}>{Constants.expoConfig?.version ?? '1.1.1'}</Text></View>
           <View style={styles.aboutRow}><Text style={styles.aboutLabel}>Veri saklama</Text><Text style={styles.aboutValue}>Bu cihazda · SQLite</Text></View>
-          <View style={styles.aboutRow}><Text style={styles.aboutLabel}>Yapay Zeka</Text><Text style={styles.aboutValue}>{isConnected ? `Gemini · ${model === 'auto' ? 'Otomatik' : model}` : 'İsteğe bağlı · Kendi anahtarın'}</Text></View>
+          <View style={styles.aboutRow}>
+            <Text style={styles.aboutLabel}>Yapay Zeka</Text>
+            <Text style={styles.aboutValue}>
+              {isConnected
+                ? `Gemini · ${model === 'auto' ? 'Otomatik' : model}`
+                : cloudUser
+                  ? 'Bulut AI Koçu (Günlük limitli)'
+                  : 'İsteğe bağlı · Bulut veya kendi anahtarın'}
+            </Text>
+          </View>
           <Text style={styles.aboutNote}>Egzersiz kataloğu ve görseller uygulamayla birlikte gelir. Programlar ve antrenman kayıtları cihazındaki yerel veritabanında tutulur.</Text>
         </View>
 

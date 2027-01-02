@@ -2,7 +2,8 @@
   "expo": {
     "name": "Forma",
     "slug": "forma-antrenman",
-    "version": "1.1.0",
+    "version": "1.1.1",
+    "icon": "./assets/images/icon.png",
     "orientation": "portrait",
     "scheme": "forma",
     "userInterfaceStyle": "dark",
@@ -11,7 +12,12 @@
     },
     "android": {
       "package": "com.forma.antrenman",
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundColor": "#171719",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      }
     },
     "web": {
       "bundler": "metro",

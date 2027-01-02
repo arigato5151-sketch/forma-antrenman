@@ -17,7 +17,7 @@ import {
 } from '@/auth/auth';
 import type { BackupAccountData } from '@/auth/backup';
 import { supabase } from '@/cloud/supabase';
-import { CLOUD_LAST_SYNCED_KEY, syncWorkspaceWithCloud } from '@/cloud/sync';
+import { CLOUD_LAST_SYNCED_KEY, deleteCloudAccount, syncWorkspaceWithCloud } from '@/cloud/sync';
 import { getAppSetting, type WorkspaceCounts } from '@/db/database';
 import { useSQLiteContext } from '@/db/provider';
 
@@ -58,6 +58,7 @@ type AuthContextValue = {
   cloudSignIn: (input: { email: string; password: string }) => Promise<void>;
   cloudSignOut: () => Promise<void>;
   cloudResetPassword: (email: string) => Promise<void>;
+  cloudDeleteAccount: () => Promise<void>;
   syncNow: () => Promise<void>;
 };
 
@@ -284,6 +285,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw new Error(error.message);
   }, []);
 
+  const cloudDeleteAccount = useCallback(async () => {
+    if (!cloudUser) throw new Error('Önce bulut hesabına giriş yap.');
+    await deleteCloudAccount(db);
+    setCloudUser(null);
+    setLastSyncedAt(null);
+    await refresh();
+  }, [cloudUser, db, refresh]);
+
   const syncNow = useCallback(async () => {
     if (!cloudUser) throw new Error('Önce bulut hesabına giriş yap.');
     await runCloudSync(cloudUser.id);
@@ -313,6 +322,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         cloudSignIn,
         cloudSignOut,
         cloudResetPassword,
+        cloudDeleteAccount,
         syncNow,
       }}
     >

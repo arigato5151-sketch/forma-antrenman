@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Forma Antrenman · Gizlilik ve Hesap Hakları</title>
+  <meta name="description" content="Forma Antrenman uygulaması için Gizlilik Politikası ve Hesap / Veri Silme sayfası." />
+  <style>
+    :root {
+      --bg: #171719;
+      --surface: #242427;
+      --dark: #202023;
+      --line: #36363A;
+      --ink: #F4F3F1;
+      --muted: #AAA9AE;
+      --accent: #C6F36B;
+      --danger: #C54E44;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+    }
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 40px 20px 64px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+    .mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--bg);
+      font-weight: 900;
+      font-size: 20px;
+      display: grid;
+      place-items: center;
+    }
+    .word {
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      font-size: 14px;
+    }
+    h1 {
+      font-size: clamp(28px, 5vw, 40px);
+      line-height: 1.1;
+      margin: 0 0 12px;
+      letter-spacing: -0.02em;
+    }
+    p.lead {
+      color: var(--muted);
+      margin: 0 0 28px;
+      font-size: 15px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    a.card {
+      display: block;
+      text-decoration: none;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 22px;
+      color: var(--ink);
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    a.card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+    .card h2 {
+      font-size: 19px;
+      margin: 0 0 8px;
+    }
+    .card p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    footer {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    footer a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand">
+      <div class="mark">F</div>
+      <div class="word">FORMA ANTRENMAN</div>
+    </div>
+    <h1>Gizlilik ve Hesap Hakları</h1>
+    <p class="lead">
+      523 adet 3D animasyonlu egzersiz, kişisel antrenman programı planlayıcı ve isteğe bağlı yapay zeka antrenman koçu.
+      Forma reklam, takipçi SDK veya veri satışı içermez.
+    </p>
+    <div class="grid">
+      <a class="card" href="./privacy.html">
+        <div class="eyebrow">Yasal · TR / EN</div>
+        <h2>Gizlilik Politikası</h2>
+        <p>Hangi verilerin nasıl işlendiğini, nerede saklandığını ve güvenlik önlemlerimizi inceleyin.</p>
+      </a>
+      <a class="card" href="./account-deletion.html">
+        <div class="eyebrow">Veri Kontrolü · TR / EN</div>
+        <h2>Hesap ve Veri Silme</h2>
+        <p>İsteğe bağlı bulut hesabınızı ve ilişkili tüm verilerinizi uygulama içinden veya web formundan kalıcı olarak silin.</p>
+      </a>
+    </div>
+    <footer>
+      Destek ve iletişim: <a href="https://github.com/arigato5151-sketch/forma-antrenman/issues" target="_blank" rel="noopener noreferrer">GitHub Destek Sayfası</a> ·
+      Paket kimliği: <code>com.forma.antrenman</code>
+    </footer>
+  </main>
+</body>
+</html>

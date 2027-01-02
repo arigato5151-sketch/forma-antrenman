@@ -3,10 +3,14 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import type { GeminiHistoryTurn, GeminiResponseFormat } from '@/ai/gemini';
 import { captureWorkspaceSnapshot, type WorkspaceSnapshot } from '@/auth/backup';
 import { supabase } from '@/cloud/supabase';
-import { setAppSetting } from '@/db/database';
+import { deleteAppSetting, setAppSetting } from '@/db/database';
 import { applyWorkspaceSnapshot } from '@/db/provider';
 
 export const CLOUD_LAST_SYNCED_KEY = 'cloud.last_synced_at';
+export const PRIVACY_POLICY_URL =
+  'https://arigato5151-sketch.github.io/forma-antrenman/privacy.html';
+export const ACCOUNT_DELETION_URL =
+  'https://arigato5151-sketch.github.io/forma-antrenman/account-deletion.html';
 
 export type CloudAiQuota = {
   chatUsed: number;
@@ -351,4 +355,32 @@ export async function callCloudAiCoach(request: {
     model: payload.model ?? 'gemini-2.5-flash-lite',
     quota: normalizeQuota(payload.quota),
   };
+}
+
+export async function deleteCloudAccount(db: SQLiteDatabase): Promise<void> {
+  const { data, error } = await supabase.functions.invoke('delete-account', {
+    body: { confirm: 'DELETE' },
+  });
+
+  if (error) {
+    let message = error.message || 'Bulut hesabı silinemedi.';
+    try {
+      const errCtx = (error as { context?: { json?: () => Promise<{ error?: string }> } }).context;
+      if (errCtx && typeof errCtx.json === 'function') {
+        const parsed = await errCtx.json();
+        if (parsed?.error) message = parsed.error;
+      }
+    } catch {
+      // Varsayılan hata mesajını koru.
+    }
+    throw new Error(message);
+  }
+
+  const payload = (data ?? {}) as { deleted?: boolean; error?: string };
+  if (payload.error || !payload.deleted) {
+    throw new Error(payload.error || 'Bulut hesabı silinemedi. Lütfen tekrar dene.');
+  }
+
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+  await deleteAppSetting(db, CLOUD_LAST_SYNCED_KEY).catch(() => {});
 }
